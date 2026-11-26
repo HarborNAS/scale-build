@@ -6,9 +6,11 @@ import os
 import re
 import shlex
 import shutil
+import sqlite3
+import stat
 
 from .harbor_state import (
-    BE_MNT_PATHS, CONFIG_PATHS, NATIVE_MODE, NGINX_DROPIN, NGINX_HELPER,
+    BE_MNT_PATHS, CONFIG_PATHS, NATIVE_MODE, NGINX_DROPIN, NGINX_HELPER, RECEIPT_PATH,
     Entry, HarborMigrationError, _digest, _safe_path, inventory, validate_mounts,
 )
 
@@ -31,6 +33,51 @@ AUTH_PREFIXES = (
     "HARBOR_IM_GATEWAY_BEARER_TOKEN", "HARBOR_MODEL_API_TOKEN_",
     "HARBORBEACON_RUNTIME_ENV_FILE", "CREDENTIALS_DIRECTORY",
 )
+
+
+def is_native_source(root):
+    # Use Debian's installed package database, not a leftover session tree or a
+    # writable application marker, to distinguish the two supported upgrade paths.
+    status = _safe_path(root, "var/lib/dpkg/status")
+    info = status.lstat() if os.path.lexists(status) else None
+    if info and (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022):
+        raise HarborMigrationError("Untrusted source package database")
+    packages = {unit.removesuffix(".service") for unit in CORE}
+    native = set()
+    paragraphs = status.read_text(encoding="utf-8").split("\n\n") if info else ()
+    for paragraph in paragraphs:
+        fields = dict(line.split(": ", 1) for line in paragraph.splitlines()
+                      if not line.startswith((" ", "\t")) and ": " in line)
+        if (fields.get("Package") in packages and fields.get("Status") == "install ok installed"
+                and fields.get("Architecture") == "amd64" and "+nexus.amd64." in fields.get("Version", "")):
+            native.add(fields["Package"])
+    if native == packages:
+        return True
+    receipt = _safe_path(root, RECEIPT_PATH)
+    if os.path.lexists(receipt):
+        prior = receipt.lstat()
+        if not stat.S_ISREG(prior.st_mode) or prior.st_uid != 0 or prior.st_mode & 0o022:
+            raise HarborMigrationError("Untrusted source migration receipt")
+        if json.loads(receipt.read_text(encoding="utf-8")).get("compatibility_mode") == NATIVE_MODE:
+            raise HarborMigrationError("Missing source Nexus package pair from previously native system")
+    if native:
+        raise HarborMigrationError("Incomplete source Nexus package pair")
+    return False
+
+
+def verify_native_kernel_options(old_root, new_root):
+    def options(root):
+        path = _safe_path(root, "data/freenas-v1.db")
+        if path.is_symlink() or not path.is_file():
+            raise HarborMigrationError("Missing native NAS configuration database")
+        with sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) as db:
+            rows = db.execute("SELECT adv_kernel_extra_options FROM system_advanced").fetchall()
+        if len(rows) != 1:
+            raise HarborMigrationError("Cannot determine per-device kernel options")
+        return rows[0]
+
+    if options(old_root) != options(new_root):
+        raise HarborMigrationError("Per-device kernel options changed during native upgrade")
 
 
 def _assignments(text):
@@ -132,6 +179,37 @@ def snapshot_native_defaults(root):
         result["units"][unit] = (name, content, inventory(root, (name,))[name])
         result["environment"][unit] = (defaults, values)
     return result
+
+
+def preserve_native_configuration(migration, defaults):
+    # The general BE copier preserved canonical data, credentials, administrator
+    # environment files and drop-ins byte-for-byte. Do not replay the legacy
+    # /data/sessions clone into a running native installation's delivery ledger.
+    old_gate = _old_environment(migration, CORE[1])
+    if any(old_gate.get(key, path) != path for key, path in GATE_WRITABLE_PATHS.items()):
+        raise HarborMigrationError("Source native Gate state directories differ from the managed layout")
+
+    def beacon_ids(root):
+        passwd = _safe_path(root, "etc/passwd").read_text().splitlines()
+        rows = [line.split(":")[2:4] for line in passwd if line.startswith("harborbeacon:")]
+        if len(rows) != 1:
+            raise HarborMigrationError("Missing native Beacon identity")
+        return rows[0]
+
+    if beacon_ids(migration.old_root) != beacon_ids(migration.new_root):
+        raise HarborMigrationError("Native Beacon UID/GID changed; existing state and dataset permissions would differ")
+    for unit, (name, _content, entry) in defaults["units"].items():
+        migration.target_overrides[name] = entry
+        link = "etc/systemd/system/multi-user.target.wants/" + unit
+        if link in migration.before:
+            target = "/" + name
+            path = _safe_path(migration.new_root, link)
+            if os.readlink(path) != target:
+                path.unlink()
+                path.symlink_to(target)
+                migration.target_overrides[link] = Entry("link", 0o777, 0, 0, target)
+    migration.extra_target_paths = tuple(value[0] for value in defaults["units"].values())
+    migration.compatibility_mode = NATIVE_MODE
 
 
 def install_native_configuration(migration, defaults, mounts):
