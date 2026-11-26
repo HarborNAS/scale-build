@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "product": "nexus",
+  "architecture": "amd64",
+  "system_version": "26.04.0-20261126-122046",
+  "source_date_epoch": 1795695646,
+  "status": "internal_candidate",
+  "components": {
+    "beacon": {
+      "repository": "https://github.com/Bean-Harbor-Engineering/HarborBeacon",
+      "commit": "8708e9e5bd1b224dbcfe5b101ad69b8a00f56ba5",
+      "ref": "codex/nexus-protection-status-20261126"
+    },
+    "gate": {
+      "repository": "https://github.com/Bean-Harbor-Engineering/HarborGate",
+      "commit": "076a3c8c92827175694e4a3fd98612778260a578",
+      "ref": "codex/nexus-protection-candidate-20261126"
+    },
+    "harborlink": {
+      "repository": "https://github.com/Bean-Harbor-Engineering/HarborLink",
+      "commit": "2fdbb271f7740c5fc4f6acd2592de92633a89c14",
+      "ref": "codex/formal-nexus-link-1.1.0"
+    },
+    "webui": {
+      "repository": "https://github.com/HarborNAS/webui",
+      "commit": "41fa4227748ddd82f01b75e2eaa0461ec417a93f",
+      "ref": "codex/nexus-protection-candidate-20261126",
+      "base_commit": "864dca6a38a8b5b84505daa4b2f67af4798a716a"
+    },
+    "middleware": {
+      "repository": "https://github.com/HarborNAS/middleware",
+      "commit": "b0d717e49019a5c13340c462b391f1d9f6308ff5",
+      "ref": "codex/nexus-pool-export-attachment-ids-20261126"
+    },
+    "runtime": {
+      "repository": "https://github.com/Bean-Harbor-Engineering/HarborBeacon",
+      "commit": "8708e9e5bd1b224dbcfe5b101ad69b8a00f56ba5",
+      "ref": "codex/nexus-protection-status-20261126"
+    }
+  },
+  "runtime": {
+    "mode": "embedded",
+    "embedded_backend": "candle",
+    "external_endpoint_runtime_status": "needs_separate_runtime_qualification",
+    "packages": {
+      "harboros-ffmpeg": {
+        "architecture": "amd64",
+        "deb_version": "1.0.0",
+        "sha256": "a99decf42b000bfd9c5e54392a4cc6c11a9333fb01ffe6601531671f9442e6a4",
+        "url_template": "https://update.harboros.ai/deb/harboros-ffmpeg_1.0.0_linux_amd64.deb",
+        "release_eligible": false,
+        "blocking_reasons": [
+          "Legacy package provenance, license and SBOM review is incomplete",
+          "Native appliance media acceptance is pending"
+        ]
+      }
+    }
+  },
+  "packages": {
+    "harboros-beacon": {
+      "version": "1.1.0+nexus.amd64.20261126.qa.8708e9e",
+      "architecture": "amd64",
+      "source_commit": "8708e9e5bd1b224dbcfe5b101ad69b8a00f56ba5",
+      "sha256": "77ea359a63364adaf2bcc25b9d84e2b79518241a03319f5f3688b1c75515a1f8",
+      "product_profile": "nexus-amd64",
+      "release_eligible": true,
+      "qualification_status": "component_candidate_not_appliance_qualified",
+      "cache_filename": "harboros-beacon_1.1.0+nexus.amd64.20261126.qa.8708e9e_linux_amd64.deb"
+    },
+    "harboros-im-gate": {
+      "version": "1.1.0+nexus.amd64.20261126.qa.076a3c8",
+      "architecture": "amd64",
+      "source_commit": "076a3c8c92827175694e4a3fd98612778260a578",
+      "sha256": "5e6e8d1fa841822a4fbbf97626b1e02110d1327e69160fcd5666540e29964dd4",
+      "product_profile": "nexus-amd64",
+      "release_eligible": true,
+      "qualification_status": "component_candidate_not_appliance_qualified",
+      "cache_filename": "harboros-im-gate_1.1.0+nexus.amd64.20261126.qa.076a3c8_linux_amd64.deb"
+    },
+    "harborlink": {
+      "version": "1.1.0+nexus.amd64.2fdbb27",
+      "architecture": "amd64",
+      "source_commit": "2fdbb271f7740c5fc4f6acd2592de92633a89c14",
+      "sha256": "ea7b25f01628c1eb64501fc99d8e9e15c43275743008507f3ddc788667f711bf",
+      "product_profile": "nexus-amd64",
+      "url": "https://github.com/Bean-Harbor-Engineering/HarborLink/releases/download/v1.1.0+nexus.amd64.2fdbb27/harborlink_1.1.0+nexus.amd64.2fdbb27_linux_amd64.deb",
+      "release_eligible": false,
+      "qualification_status": "component_candidate_not_appliance_qualified",
+      "blocking_reasons": [
+        "Nexus first-party distribution approval is not attached",
+        "Appliance acceptance is pending"
+      ]
+    }
+  },
+  "acceptance": {
+    "new_install": "out_of_scope",
+    "native_upgrade": "pending",
+    "boot_environment_rollback": "pending",
+    "reboot": "pending"
+  },
+  "scope": {
+    "kind": "incremental-native-upgrade",
+    "service_migration": "native-packages-v1",
+    "base_update_sha256": "88914465d6aeaf9beb38aa6915eeccd4b2cdedb3d1211ceef34856b8c93de595",
+    "base_rootfs_sha256": "3e4d6aae1bf29561c79b32597503736770df5c260a35611d990d0d50b0cdd6c8",
+    "base_component_lock": "nexus-native-post-demo-20261122.candidate.json",
+    "native_component_packages": true,
+    "model_runtime_provisioning": "preserve_appliance_state",
+    "external_publication": false,
+    "ota_index_update": false
+  },
+  "native_debian_inputs": {
+    "truenas-webui": {
+      "source_commit": "41fa4227748ddd82f01b75e2eaa0461ec417a93f",
+      "version": "20261126122046~truenas+1",
+      "sha256": "b9cb30741d4f27a3b362cdb7fab26b1f83a5a15e399b602d8b837b2aa8c11ac0",
+      "dist_sha256": "a08da16b7fc5273d1ed4ead5e4150e848ed8dd70d6ec43d1dec83033c2e4d59b",
+      "method": "package compiled candidate dist with committed deployment helpers"
+    },
+    "middlewared": {
+      "source_commit": "b0d717e49019a5c13340c462b391f1d9f6308ff5",
+      "version": "20261126122046~truenas+1",
+      "sha256": "c0e8081ca746f51497b475ca25e741fc96b85a6edb6678611d57e190b1c5628e",
+      "method": "native dpkg-buildpackage"
+    },
+    "truenas": {
+      "base_source_commit": "5e318d9cab522cfe62185b4e4fbcd8a0c7db892a",
+      "version": "20261126122046~truenas+1",
+      "sha256": "ee717a7b6e5710a02ba45ba40a472f72ac7c7acd4d461a9ee9fc3a506c58fca9",
+      "method": "reissue base platform metapackage with new OS build identity"
+    }
+  }
+}
