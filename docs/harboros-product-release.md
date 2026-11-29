@@ -88,7 +88,9 @@ branch, so `develop` is the safe development default.
 
 The test and stable workflows publish the complete ISO, update and their
 SHA-256 files under the historical Tencent COS `test/` or `stable/` paths.
-R2 uses `<prefix>/<train>/HarborOS-<version>.<extension>`. Public readback of
+R2 uses `<prefix>/<train>/HarborOS-<version>.<extension>`. The publisher installs
+the pinned AWS CLI and uploads each R2 file with `aws s3api put-object` and
+`--if-none-match '*'` using the bucket-scoped credentials. Public readback of
 both mirrors verifies the actual bytes before an online update can be offered.
 Test index publication is opt-in. Stable publication remains subject to the
 reviewed promotion manifest.

@@ -1,7 +1,9 @@
 import hashlib
 from io import BytesIO
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 from unittest.mock import MagicMock, Mock, patch
 
@@ -130,12 +132,41 @@ def test_simultaneous_update_does_not_lose_other_versions(r2):
     assert 'another' in json.loads(r2.client.data[KEY]) and not r2.client.writes
 
 
-def test_r2_artifact_put_is_create_only(r2):
-    asset = pub.Asset('image.iso', b'new', '', 3)
-    r2.client.data['image.iso'] = b'original'
-    with pytest.raises(ClientError, match='PreconditionFailed'):
-        r2.put_new(asset.name, asset)
-    assert r2.client.data['image.iso'] == b'original'
+@pytest.mark.parametrize('on_disk', [True, False])
+def test_r2_aws_cli_immutable_upload(r2, tmp_path, monkeypatch, on_disk):
+    r2.endpoint = 'https://' + 'a' * 32 + '.r2.cloudflarestorage.com'
+    monkeypatch.setenv('R2_ACCESS_KEY_ID', 'fixture-id')
+    monkeypatch.setenv('R2_SECRET_ACCESS_KEY', 'fixture-secret')
+    monkeypatch.setenv('AWS_SESSION_TOKEN', 'unrelated-session')
+    path = tmp_path / 'large image.iso'
+    path.write_bytes(b'new')
+    asset = pub.Asset('image.iso' if on_disk else 'image.iso.sha256', path if on_disk else b'new', '', 3)
+    key = f'pilot/scale/{TRAIN}/{asset.name}'
+    bodies = []
+
+    def aws(argv, *, env, check):
+        assert argv[:3] == ['aws', 's3api', 'put-object']
+        args = dict(zip(argv[3::2], argv[4::2], strict=True))
+        body = Path(args.pop('--body'))
+        assert args == {'--endpoint-url': r2.endpoint, '--region': 'auto', '--bucket': 'test',
+                        '--key': key, '--content-type': asset.content_type, '--if-none-match': '*'}
+        assert check and env['AWS_ACCESS_KEY_ID'] == 'fixture-id' and env['AWS_SECRET_ACCESS_KEY'] == 'fixture-secret'
+        assert 'AWS_SESSION_TOKEN' not in env and all('fixture-' not in arg for arg in argv)
+        assert env['AWS_CONFIG_FILE'] == os.devnull and env['AWS_REQUEST_CHECKSUM_CALCULATION'] == 'when_required'
+        assert not on_disk or body == path
+        bodies.append(body)
+        if key in r2.client.data:
+            raise subprocess.CalledProcessError(1, argv)
+        r2.client.data[key] = body.read_bytes()
+
+    with patch('subprocess.run', side_effect=aws):
+        r2.put_new(key, asset)
+        assert r2.client.data[key] == b'new'
+        r2.client.data[key] = b'original'
+        with pytest.raises(subprocess.CalledProcessError):
+            r2.put_new(key, asset)
+    assert r2.client.data[key] == b'original'
+    assert all(p.exists() == on_disk for p in bodies)
 
 
 def test_asset_and_baseline_inputs(tmp_path):
@@ -266,6 +297,13 @@ def test_stable_cannot_write_to_pilot_origin_or_prefix(monkeypatch):
         monkeypatch.setenv('R2_PREFIX', prefix)
         with pytest.raises(ValueError, match='Stable publication'):
             pub.R2('stable')
+
+
+def test_r2_upload_requires_a_cloudflare_account_endpoint(monkeypatch):
+    monkeypatch.setenv('R2_ENDPOINT', 'https://' + 'a' * 32 + '.r2.cloudflarestorage.com.example.org')
+    with pytest.raises(ValueError, match='Cloudflare R2 account endpoint'), patch('subprocess.run') as aws:
+        pub.R2('test')
+    aws.assert_not_called()
 
 
 def test_workflows_execute_both_uploads_and_fail_closed_by_default():
