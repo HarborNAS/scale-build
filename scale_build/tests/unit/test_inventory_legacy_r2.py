@@ -28,16 +28,29 @@ def test_direct_reads_and_private_receipt_after_denied_listing(tmp_path, capsys)
         Path(args[-1]).write_bytes(data)
         return 'OK', {}
 
-    with patch.object(inv, 'request', side_effect=respond):
+    with patch.object(inv, 'request', side_effect=respond), patch.object(inv, 'signed_get', return_value='signed-only'):
         destination = tmp_path / 'capture'
-        inv.inventory(destination)
+        inv.inventory(destination, issue_download_grants=True)
     receipt = json.loads((destination / 'receipt.json').read_bytes())
     assert (destination / inv.CATALOG).read_bytes() == original
     assert (destination / entries).read_bytes() == release
     assert key in receipt and inv.JUNE + '.iso.sha256' in receipt
     assert all(receipt[k]['status'] == 'OK' for k in inv.COMPONENTS)
     assert all('..' not in name for name in receipt)
-    assert 'sensitive-value' not in capsys.readouterr().out
+    grants = json.loads((destination / 'grants.json').read_bytes())
+    assert set(grants) == {key, inv.JUNE + '.iso', inv.JUNE + '.update', *inv.COMPONENTS}
+    output = capsys.readouterr().out
+    assert 'sensitive-value' not in output and 'signed-only' not in output
+
+
+def test_grant_uses_the_fixed_source_and_expires(capsys):
+    with patch.object(inv.subprocess, 'run', return_value=Mock(returncode=0, stdout=b'signed-only\n')) as run:
+        assert inv.signed_get('scale/train/image.update') == 'signed-only'
+    args = run.call_args.args[0]
+    assert args[:4] == ['aws', 's3', 'presign', f's3://{inv.BUCKET}/scale/train/image.update']
+    assert args[args.index('--endpoint-url') + 1] == inv.ENDPOINT
+    assert args[args.index('--expires-in') + 1] == '21600'
+    assert not capsys.readouterr().out
 
 
 def test_cli_error_text_and_identity_never_reach_logs(capsys):
