@@ -226,6 +226,12 @@ class HarborStateMigration:
         self.old_root = Path(old_root)
         self.old_dataset = old_dataset
         self.paths = tuple(paths)
+        self.native_to_native = False
+        if service_migration == NATIVE_MODE:
+            from .harbor_native import is_native_source
+            self.native_to_native = is_native_source(self.old_root)
+            if self.native_to_native and os.path.lexists(_safe_path(self.old_root, "var/lib/harborlink/secrets")):
+                self.paths += ("var/lib/harborlink/secrets",)
         self.parents = ("mnt/software",) if any(path in self.paths for path in BE_MNT_PATHS) else ()
         if OPS_ROOT in self.paths:
             self.parents += ("mnt/software/harbor-apps",)
@@ -256,7 +262,10 @@ class HarborStateMigration:
         if self.service_migration == NATIVE_MODE:
             from .harbor_native import snapshot_native_defaults
             native_defaults = snapshot_native_defaults(self.new_root)
+        package_units = {value[0] for value in native_defaults["units"].values()} if self.native_to_native else set()
         for relative in self.paths:
+            if relative in package_units:
+                continue
             if relative not in self.before:
                 # New-image defaults must not enable a service disabled in the old BE.
                 if relative in ENABLEMENT_PATHS:
@@ -287,8 +296,12 @@ class HarborStateMigration:
                 os.chown(path, entry.uid, entry.gid)
             path.chmod(entry.mode)
         if native_defaults is not None:
-            from .harbor_native import install_native_configuration
-            install_native_configuration(self, native_defaults, mounts)
+            if self.native_to_native:
+                from .harbor_native import preserve_native_configuration
+                preserve_native_configuration(self, native_defaults)
+            else:
+                from .harbor_native import install_native_configuration
+                install_native_configuration(self, native_defaults, mounts)
         self.verify(mounts, data_permissions_restricted=False)
 
     def install_nginx_compatibility(self, mounts):
@@ -368,6 +381,9 @@ class HarborStateMigration:
 
     def write_receipt(self, mounts):
         actual = self.verify(mounts)
+        if self.native_to_native:
+            from .harbor_native import verify_native_kernel_options
+            verify_native_kernel_options(self.old_root, self.new_root)
         path = _safe_path(self.new_root, RECEIPT_PATH)
         if path.parent.is_symlink() or os.path.lexists(path):
             raise HarborMigrationError("Unexpected Harbor migration receipt destination")
@@ -380,6 +396,7 @@ class HarborStateMigration:
             "transformed_target_paths": list(self.target_overrides),
             "extra_target_paths": list(self.extra_target_paths),
             "compatibility_mode": self.compatibility_mode,
+            "native_to_native": self.native_to_native,
             "removed_target_paths": list(self.target_removed),
             "state_relocations": self.state_relocations,
             "external_access_requirements": self.external_access_requirements,
