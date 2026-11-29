@@ -62,8 +62,8 @@ patches:
     upstream_commit: 73b9dd025a1d75ed63fd21491629804e3107af6a
     topic: audit_download_path
     severity: high
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: d969beda222a8ab4ea29879f62af9de2925ceaac
     license_classification: open_source_review_required
   - component: middleware
     upstream_commit: 4737f18a3d80239cb6a3e72b37526a202f5f91ac
@@ -83,29 +83,29 @@ patches:
     upstream_commit: d37e30e4b44875d10b9b30231cce08ef211f6c59
     topic: iscsi_extent_resize
     severity: high
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: d969beda222a8ab4ea29879f62af9de2925ceaac
     license_classification: open_source_review_required
   - component: middleware
     upstream_commit: b370f9c758b46b6ef04546d18aeefa1bb7d446cc
     topic: missing_disk_replacement
     severity: high
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: d969beda222a8ab4ea29879f62af9de2925ceaac
     license_classification: open_source_review_required
   - component: middleware
     upstream_commit: 15abbc7f771e2c81e5ee09ae1064668c55e2202f
     topic: app_upgrade_failure_propagation
     severity: high
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: d969beda222a8ab4ea29879f62af9de2925ceaac
     license_classification: open_source_review_required
   - component: middleware
     upstream_commit: f832349f52f77c693c78fe54b517023b23618dae
     topic: gpu_uuid_replacement
     severity: high
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: d969beda222a8ab4ea29879f62af9de2925ceaac
     license_classification: open_source_review_required
   - component: webui
     upstream_commit: bf8952a7a06f4c3a0fa458c053ac831d52920b4d
