@@ -17,6 +17,7 @@ on:
         type: choice
         options:
           - cos
+          - cos-regional
           - r2-test
           - pilot-index
 
@@ -62,6 +63,25 @@ jobs:
         run: |
           bash updateserver/publish.sh upload --mirror cos --scope test --version "$MIRROR_VERSION" \
             --train TrueNAS-SCALE-Halfmoon-Nightlies --directory "$RUNNER_TEMP/images"
+      - name: Authorize regional uploads of the verified Tencent test media
+        if: inputs.target == 'cos-regional'
+        env:
+          QCLOUD_ACCESS_KEY_ID: ${{ secrets.QCLOUD_SECRETID }}
+          QCLOUD_SECRET_ACCESS_KEY: ${{ secrets.QCLOUD_SECRETKEY }}
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/regional-venv"
+          "$RUNNER_TEMP/regional-venv/bin/pip" --disable-pip-version-check install -q -r updateserver/requirements.txt
+          "$RUNNER_TEMP/regional-venv/bin/python" -m scale_build.cos_regional_relay \
+            "$MIRROR_VERSION" "$RUNNER_TEMP/images" "$RUNNER_TEMP/cos-regional.cms"
+      - name: Save the encrypted regional upload authorizations
+        if: inputs.target == 'cos-regional'
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: cos-regional-authorizations
+          path: ${{ runner.temp }}/cos-regional.cms
+          if-no-files-found: error
+          retention-days: 1
       - name: Publish Cloudflare pilot files or enable the RC3 pilot update
         if: inputs.target == 'r2-test' || inputs.target == 'pilot-index'
         env:

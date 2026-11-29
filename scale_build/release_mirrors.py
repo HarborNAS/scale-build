@@ -167,28 +167,37 @@ def probe_cos_create_only(client):
                     print(f'COS denied deletion of probe {key} version {owned}; owner cleanup required.', flush=True)
 
 
-def cos_uploader():
+def cos_client():
     from qcloud_cos import CosConfig, CosS3Client
+
+    return CosS3Client(CosConfig(Region=COS_REGION, SecretId=required('QCLOUD_ACCESS_KEY_ID'),
+                                 SecretKey=required('QCLOUD_SECRET_ACCESS_KEY'), Scheme='https'))
+
+
+def ensure_create_only(client, scope):
     from qcloud_cos.cos_exception import CosServiceError
 
-    client = CosS3Client(CosConfig(Region=COS_REGION, SecretId=required('QCLOUD_ACCESS_KEY_ID'),
-                                   SecretKey=required('QCLOUD_SECRET_ACCESS_KEY'), Scheme='https'))
+    try:
+        setting = client.get_bucket_versioning(Bucket=COS_BUCKET)
+    except CosServiceError as error:
+        if scope != 'test' or error.get_status_code() != 403 or error.get_error_code() != 'AccessDenied':
+            raise
+        probe_cos_create_only(client)
+    else:
+        versioning = {k.rsplit('}', 1)[-1]: v for k, v in setting.items()}
+        if versioning not in ({}, {'VersioningConfiguration': None}):
+            raise ValueError('COS bucket versioning prevents guaranteed create-only publication')
+
+
+def cos_uploader():
+    client = cos_client()
     checked = set()
 
     def put(key, asset):
         # COS ignores ForbidOverwrite in versioned buckets. Do not issue an unconditional write.
         scope = key.split('/', 1)[0]
         if scope not in checked:
-            try:
-                setting = client.get_bucket_versioning(Bucket=COS_BUCKET)
-            except CosServiceError as error:
-                if scope != 'test' or error.get_status_code() != 403 or error.get_error_code() != 'AccessDenied':
-                    raise
-                probe_cos_create_only(client)
-            else:
-                versioning = {k.rsplit('}', 1)[-1]: v for k, v in setting.items()}
-                if versioning not in ({}, {'VersioningConfiguration': None}):
-                    raise ValueError('COS bucket versioning prevents guaranteed create-only publication')
+            ensure_create_only(client, scope)
             checked.add(scope)
         with asset.open_source() as source:
             client.put_object(Bucket=COS_BUCKET, Key=key, Body=source, ContentType=asset.content_type,
