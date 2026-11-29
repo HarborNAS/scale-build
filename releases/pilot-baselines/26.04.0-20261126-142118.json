@@ -1,0 +1,10 @@
+{
+  "system_version": "26.04.0-20261126-142118",
+  "update": "TrueNAS-SCALE-26.04.0-20261126-142118.update",
+  "update_size_bytes": 2395439104,
+  "update_sha256": "b9d3a165eb0e9c43ee125ffb93fbfa26de60d6776341eec6df1d8f63768673a9",
+  "evidence_sha256": {
+    "artifact-readback.json": "916f3d3c37aba1fd363ec08823df0a85aa480f67a9d03e7eeccdc8cbcfd8df97",
+    "internal-draft.json": "8994c2c59affa1d95a2d7f99d4bcb017527e6d89fb1c0b3e2661843e1304cbe6"
+  }
+}

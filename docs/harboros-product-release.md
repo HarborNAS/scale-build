@@ -114,3 +114,11 @@ continues to report its original `TrueNAS-SCALE-Halfmoon-Nightlies` train and
 uses the `EARLY_ADOPTER` profile. Existing feeds are read and conditionally
 updated. An access failure, a conflicting object or a simultaneous index write
 stops publication. Inspect the conflicting data before retrying.
+
+A hosted runner can initialize the pilot without access to the private RC3
+binary. Supply the reviewed `--baseline-receipt releases/pilot-baselines/26.04.0-20261126-142118.json`
+in place of `--baseline-update`, plus the downloaded `--qualification` file and
+its approved `--qualification-sha256`. The publisher checks the tested starting
+version and target media against the qualification. It verifies both mirrors,
+publishes the English release notes for the new version, then writes the release
+index and single-train catalog. Both pilot entries use their UTC build times.
