@@ -45,6 +45,16 @@ def audit(config: dict) -> dict:
             "disposition": row["disposition"], "harbor_commit": row.get("harbor_commit"),
             "license_classification": row["license_classification"],
         })
+    security = config["security_baseline"]
+    security_decisions = [{
+        "component": row["component"],
+        "fixed_in": row["fixed_in"],
+        "target_line": row["target_line"],
+        "identifiers": row["identifiers"],
+        "status": row["status"],
+        "upstream_commits": row["upstream_commits"],
+        "harbor_commits": row["harbor_commits"],
+    } for row in security["decisions"]]
     return {
         "schema_version": 1,
         "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
@@ -55,9 +65,16 @@ def audit(config: dict) -> dict:
         "scope": config["scope"],
         "repositories": repositories,
         "patch_decisions": decisions,
+        "security_baseline": {
+            "source_release": security["source_release"],
+            "decisions": security_decisions,
+        },
         "summary": {
             "pending_ga": baseline["status"] == "pending_ga",
             "pending_backports": sum(row["disposition"] != "backported" for row in decisions),
+            "pending_security_ancestor_checks": sum(
+                row["status"] == "pending_ancestor_check" for row in security_decisions
+            ),
             "publication_blocked": baseline["publication_blocked"],
         },
     }

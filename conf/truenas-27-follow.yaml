@@ -23,6 +23,58 @@ policy:
   whole_upstream_merge_allowed: false
   license_review_required: true
 
+security_baseline:
+  source_release: "25.10.8"
+  decisions:
+    - component: kernel
+      fixed_in: v6.12.113
+      target_line: linux-6.18
+      identifiers:
+        - CVE-2026-89662
+        - CVE-2026-89658
+        - CVE-2026-89659
+        - CVE-2026-89660
+        - CVE-2026-90036
+        - CVE-2026-90037
+        - CVE-2026-89708
+        - CVE-2026-89485
+        - CVE-2026-89551
+        - CVE-2026-89542
+        - CVE-2026-89482
+        - CVE-2026-98725
+      status: pending_ancestor_check
+      upstream_commits: []
+      harbor_commits: []
+    - component: openzfs
+      fixed_in: 2.3.9
+      target_line: zfs-2.4-release
+      identifiers:
+        - silent_read_corruption_after_block_cloning
+        - redacted_send_data_loss
+        - zvol_sync_write_missing_zil
+        - incomplete_draid_rebuild
+        - device_open_permission_gap
+      status: pending_ancestor_check
+      upstream_commits: []
+      harbor_commits: []
+    - component: truenas_samba
+      fixed_in: 4.22.10
+      target_line: 4.23
+      identifiers:
+        - CVE-2026-1933
+        - CVE-2026-2340
+      status: pending_ancestor_check
+      upstream_commits: []
+      harbor_commits: []
+    - component: nvme_tcp
+      fixed_in: "25.10.8"
+      target_line: "27.0"
+      identifiers:
+        - NAS-144298
+      status: pending_ancestor_check
+      upstream_commits: []
+      harbor_commits: []
+
 repositories:
   middleware:
     upstream: https://github.com/truenas/middleware
