@@ -1,0 +1,425 @@
+{
+  "schema_version": 1,
+  "product": "nexus",
+  "architecture": "amd64",
+  "system_version": "26.04.0-20261129-045133",
+  "source_date_epoch": 1795927893,
+  "status": "prerelease_candidate",
+  "components": {
+    "beacon": {
+      "repository": "https://github.com/Bean-Harbor-Engineering/HarborBeacon",
+      "commit": "ef9a301dbf343278073e9978107de3fad9b70414",
+      "ref": "master"
+    },
+    "gate": {
+      "repository": "https://github.com/Bean-Harbor-Engineering/HarborGate",
+      "commit": "076a3c8c92827175694e4a3fd98612778260a578",
+      "ref": "main"
+    },
+    "harborlink": {
+      "repository": "https://github.com/Bean-Harbor-Engineering/HarborLink",
+      "commit": "7335324973103ad990c63e80d48dfa7704114eb7",
+      "ref": "main"
+    },
+    "webui": {
+      "repository": "https://github.com/HarborNAS/webui",
+      "commit": "41fa4227748ddd82f01b75e2eaa0461ec417a93f",
+      "ref": "develop",
+      "base_commit": "864dca6a38a8b5b84505daa4b2f67af4798a716a"
+    },
+    "middleware": {
+      "repository": "https://github.com/HarborNAS/middleware",
+      "commit": "b0d717e49019a5c13340c462b391f1d9f6308ff5",
+      "ref": "26.04.0"
+    },
+    "runtime": {
+      "repository": "https://github.com/Bean-Harbor-Engineering/HarborBeacon",
+      "commit": "ef9a301dbf343278073e9978107de3fad9b70414",
+      "ref": "master"
+    }
+  },
+  "runtime": {
+    "mode": "embedded",
+    "embedded_backend": "candle",
+    "external_endpoint_runtime_status": "needs_separate_runtime_qualification",
+    "packages": {
+      "harboros-ffmpeg": {
+        "architecture": "amd64",
+        "deb_version": "1.1.0+ffmpeg9.1+nexus.amd64.20261122.9",
+        "sha256": "94172ec307ba940f445016a28979e465c49d5b42e223eb43fccbfa5f4815cdb5",
+        "url_template": "https://update.harboros.ai/candidate/deb/harboros-ffmpeg/1.1.0+ffmpeg9.1+nexus.amd64.20261122.9/harboros-ffmpeg_1.1.0+ffmpeg9.1+nexus.amd64.20261122.9_linux_amd64.deb",
+        "release_eligible": true,
+        "materials": {
+          "artifacts": {
+            "libopus_source": {
+              "filename": "opus-1.5.2.tar.gz",
+              "sha256": "65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1"
+            },
+            "notices": {
+              "filename": "THIRD_PARTY_NOTICES",
+              "sha256": "5fc0c10899e7e04b591e38cef8b768797361f47c197d43d231341c6699fbd6a6"
+            },
+            "package": {
+              "filename": "harboros-ffmpeg_1.1.0+ffmpeg9.1+nexus.amd64.20261122.9_linux_amd64.deb",
+              "sha256": "94172ec307ba940f445016a28979e465c49d5b42e223eb43fccbfa5f4815cdb5"
+            },
+            "provenance": {
+              "filename": "harboros-ffmpeg.provenance.json",
+              "sha256": "8d4e598d33a7f9d7599cdb71a2f36a9656aa32e101941de9be5353a24fba0a19"
+            },
+            "sbom": {
+              "filename": "harboros-ffmpeg.spdx.json",
+              "sha256": "7b4976856d5469c129a9b0e107fb1e35bd654747686ddc66aff9c4aff6ed6d8c"
+            },
+            "source": {
+              "filename": "ffmpeg-9.1.tar.xz",
+              "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433"
+            },
+            "source_signature": {
+              "filename": "ffmpeg-9.1.tar.xz.asc",
+              "sha256": "8c0bf6017492434e11766c6cc841b30e4a6b31e896eaf813de0acd05757fd50e"
+            }
+          },
+          "configure_flags": [
+            "--prefix=/usr",
+            "--bindir=/usr/bin",
+            "--extra-cflags=-I/opt/harboros-ffmpeg/libopus-1.5.2/include",
+            "--extra-ldflags=-L/opt/harboros-ffmpeg/libopus-1.5.2/lib",
+            "--extra-libs=-lm",
+            "--disable-autodetect",
+            "--disable-debug",
+            "--disable-doc",
+            "--disable-gpl",
+            "--disable-nonfree",
+            "--enable-gnutls",
+            "--enable-libopus",
+            "--enable-sdl2",
+            "--enable-zlib"
+          ],
+          "libopus": {
+            "sha256": "65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1",
+            "url": "https://github.com/xiph/opus/releases/download/v1.5.2/opus-1.5.2.tar.gz",
+            "version": "1.5.2"
+          },
+          "libopus_configure_flags": [
+            "--prefix=/opt/harboros-ffmpeg/libopus-1.5.2",
+            "--disable-shared",
+            "--enable-static",
+            "--disable-doc",
+            "--disable-extra-programs"
+          ],
+          "producer": {
+            "commit": "49776329c0221a62d4b03e04fbd042508bdf73c2",
+            "repository": "https://github.com/Bean-Harbor-Engineering/HarborBeacon"
+          },
+          "schema_version": 1,
+          "source_date_epoch": 1795133016,
+          "toolchain": {
+            "image": "debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc"
+          },
+          "upstream": {
+            "commit": "74e4393595cf2b5857f0da925c4e0dd74ea306e5",
+            "name": "FFmpeg",
+            "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
+            "signature": "ffmpeg-9.1.tar.xz.asc",
+            "signing_key_fingerprint": "FCF986EA15E6E293A5644F10B4322F04D67658D8",
+            "tag": "n9.1",
+            "tag_object": "9d106a4c5a139fac2a62c349817017191217a9d8",
+            "url": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz",
+            "version": "9.1"
+          }
+        }
+      }
+    }
+  },
+  "packages": {
+    "harboros-beacon": {
+      "version": "1.1.0+nexus.amd64.20261129.rc4.ef9a301",
+      "architecture": "amd64",
+      "source_commit": "ef9a301dbf343278073e9978107de3fad9b70414",
+      "sha256": "e5469319fb1f615f552a11f45af383bca290a875b2b62e516ddcc23ee5364032",
+      "product_profile": "nexus-amd64",
+      "release_eligible": true,
+      "qualification_status": "component_candidate_not_appliance_qualified",
+      "url": "https://github.com/Bean-Harbor-Engineering/HarborBeacon/releases/download/v1.1.0+nexus.amd64.20261129.rc4.ef9a301/harboros-beacon_1.1.0+nexus.amd64.20261129.rc4.ef9a301_linux_amd64.deb"
+    },
+    "harboros-im-gate": {
+      "version": "1.1.0+nexus.amd64.20261126.qa.076a3c8",
+      "architecture": "amd64",
+      "source_commit": "076a3c8c92827175694e4a3fd98612778260a578",
+      "sha256": "5e6e8d1fa841822a4fbbf97626b1e02110d1327e69160fcd5666540e29964dd4",
+      "product_profile": "nexus-amd64",
+      "release_eligible": true,
+      "qualification_status": "component_candidate_not_appliance_qualified",
+      "url": "https://github.com/Bean-Harbor-Engineering/HarborGate/releases/download/v1.1.0+nexus.amd64.20261126.qa.076a3c8/harboros-im-gate_1.1.0+nexus.amd64.20261126.qa.076a3c8_linux_amd64.deb"
+    },
+    "harborlink": {
+      "version": "1.1.0+nexus.amd64.20261122.6",
+      "architecture": "amd64",
+      "source_commit": "7335324973103ad990c63e80d48dfa7704114eb7",
+      "sha256": "b7c0496f2e9492090c64d79f5ff28faaf556b76ef6d73da36025083d606edf9b",
+      "product_profile": "nexus-amd64",
+      "url": "https://github.com/Bean-Harbor-Engineering/HarborLink/releases/download/v1.1.0+nexus.amd64.20261122.6/harborlink_1.1.0+nexus.amd64.20261122.6_linux_amd64.deb",
+      "release_eligible": true,
+      "qualification_status": "component_candidate_not_appliance_qualified"
+    }
+  },
+  "acceptance": {
+    "new_install": "pending",
+    "native_upgrade": "pending",
+    "boot_environment_rollback": "pending",
+    "reboot": "pending"
+  },
+  "scope": {
+    "kind": "manual-prerelease-fresh-install-and-upgrade",
+    "service_migration": "native-packages-v1",
+    "base_update_sha256": "3af1597b9f297de22736d8bdc56b63df607ce5aaf38f1165b8aeb78463b1b422",
+    "base_rootfs_sha256": "ec817d460376d51a13a80971fca1e17f41af28e66bf535113cb355ea016cf7ca",
+    "base_component_lock": "nexus-native-rc1-20261126.candidate.json",
+    "native_component_packages": true,
+    "model_runtime_provisioning": "separate",
+    "external_publication": true,
+    "ota_index_update": false,
+    "intended_channel": "github-prerelease-manual"
+  },
+  "native_debian_inputs": {
+    "truenas-webui": {
+      "source_commit": "41fa4227748ddd82f01b75e2eaa0461ec417a93f",
+      "version": "20261126122046~truenas+1",
+      "sha256": "b9cb30741d4f27a3b362cdb7fab26b1f83a5a15e399b602d8b837b2aa8c11ac0",
+      "dist_sha256": "a08da16b7fc5273d1ed4ead5e4150e848ed8dd70d6ec43d1dec83033c2e4d59b",
+      "method": "package compiled candidate dist with committed deployment helpers"
+    },
+    "middlewared": {
+      "source_commit": "b0d717e49019a5c13340c462b391f1d9f6308ff5",
+      "version": "20261126122046~truenas+1",
+      "sha256": "c0e8081ca746f51497b475ca25e741fc96b85a6edb6678611d57e190b1c5628e",
+      "method": "native dpkg-buildpackage"
+    },
+    "truenas": {
+      "base_source_commit": "5e318d9cab522cfe62185b4e4fbcd8a0c7db892a",
+      "version": "20261129045133~truenas+1",
+      "sha256": "5ac12138622bf2cf2c636a727c5d613e488c84ca07add1eb9a46b43e22e097f8",
+      "method": "Reissue the checksum-verified platform metapackage with the RC4 system version"
+    }
+  },
+  "debian_dependencies": {
+    "architecture": "amd64",
+    "distribution": "Debian trixie",
+    "install_recommends": false,
+    "packages": [
+      {
+        "architecture": "amd64",
+        "bytes": 12028,
+        "filename": "libasyncns0_0.8-6+b5_amd64.deb",
+        "name": "libasyncns0",
+        "sha256": "e7958777b0e3586349c57ac759a95b68f80d28e5bd1c4225705198b39b436115",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/liba/libasyncns/libasyncns0_0.8-6+b5_amd64.deb",
+        "version": "0.8-6+b5"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 15540,
+        "filename": "libdecor-0-0_0.2.2-2_amd64.deb",
+        "name": "libdecor-0-0",
+        "sha256": "e4f228a9d4a38af23fab00f8e20219790b567e2e1f7804b3a215a26294350f82",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libd/libdecor-0/libdecor-0-0_0.2.2-2_amd64.deb",
+        "version": "0.2.2-2"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 209588,
+        "filename": "libflac14_1.5.0+ds-2_amd64.deb",
+        "name": "libflac14",
+        "sha256": "658b9f77d35638caf75dfaea4f6d5cde196104d5662f0776e23d7cc450bd4cb5",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/f/flac/libflac14_1.5.0+ds-2_amd64.deb",
+        "version": "1.5.0+ds-2"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 362660,
+        "filename": "libmp3lame0_3.100-6+b3_amd64.deb",
+        "name": "libmp3lame0",
+        "sha256": "3867319c9fbbc8cc25f2d1dc1d75d13548c84c37fa709c1ac9ca02ac051b63ab",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/l/lame/libmp3lame0_3.100-6+b3_amd64.deb",
+        "version": "3.100-6+b3"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 148948,
+        "filename": "libmpg123-0t64_1.32.10-1_amd64.deb",
+        "name": "libmpg123-0t64",
+        "sha256": "f4375efd6bbd1c27929fa094168594e4f5fefbe5feb7669a4af14e940b110c04",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/m/mpg123/libmpg123-0t64_1.32.10-1_amd64.deb",
+        "version": "1.32.10-1"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 23812,
+        "filename": "libogg0_1.3.5-3+b2_amd64.deb",
+        "name": "libogg0",
+        "sha256": "911aec914f5bda0788164ff8068b682537378bf8d407b1d6c1b377522f96b83b",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libo/libogg/libogg0_1.3.5-3+b2_amd64.deb",
+        "version": "1.3.5-3+b2"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 275632,
+        "filename": "libpulse0_17.0+dfsg1-2+b1_amd64.deb",
+        "name": "libpulse0",
+        "sha256": "786aca79119cb249562708fd24dcdf817604cfe75bbfcb8cda3464042e17f40e",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/p/pulseaudio/libpulse0_17.0+dfsg1-2+b1_amd64.deb",
+        "version": "17.0+dfsg1-2+b1"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 950084,
+        "filename": "libsamplerate0_0.2.2-4+b2_amd64.deb",
+        "name": "libsamplerate0",
+        "sha256": "2665417fa996c1e249dbaa65c32305ac666e5ae865fad0f109b629935ec0bd18",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libs/libsamplerate/libsamplerate0_0.2.2-4+b2_amd64.deb",
+        "version": "0.2.2-4+b2"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 669048,
+        "filename": "libsdl2-2.0-0_2.32.4+dfsg-1_amd64.deb",
+        "name": "libsdl2-2.0-0",
+        "sha256": "c61af1033d79fa6a393c49fac987165876de8ff27ebbd6a36cf19f5fc84d7a7a",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libs/libsdl2/libsdl2-2.0-0_2.32.4+dfsg-1_amd64.deb",
+        "version": "2.32.4+dfsg-1"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 199040,
+        "filename": "libsndfile1_1.2.2-2+b1_amd64.deb",
+        "name": "libsndfile1",
+        "sha256": "80e49421b2324857c72dc2e71e067f498508b86977c63c9dfcfa1e5cd992d482",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libs/libsndfile/libsndfile1_1.2.2-2+b1_amd64.deb",
+        "version": "1.2.2-2+b1"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 89960,
+        "filename": "libvorbis0a_1.3.7-3_amd64.deb",
+        "name": "libvorbis0a",
+        "sha256": "0465f7f602f7b00965e58e7273b5876060ab7946f0452a9f95d979046932cc42",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libv/libvorbis/libvorbis0a_1.3.7-3_amd64.deb",
+        "version": "1.3.7-3"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 75432,
+        "filename": "libvorbisenc2_1.3.7-3_amd64.deb",
+        "name": "libvorbisenc2",
+        "sha256": "5fbbf06a5b196235aa2753cd12bbe7f843328571d368f15b1c337578e29f73a2",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libv/libvorbis/libvorbisenc2_1.3.7-3_amd64.deb",
+        "version": "1.3.7-3"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 11880,
+        "filename": "libwayland-cursor0_1.23.1-3_amd64.deb",
+        "name": "libwayland-cursor0",
+        "sha256": "26fccae2b1228744de0cad6c688550b8d13cd4e8d4ccf0cfdae015634ece673f",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/w/wayland/libwayland-cursor0_1.23.1-3_amd64.deb",
+        "version": "1.23.1-3"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 5860,
+        "filename": "libwayland-egl1_1.23.1-3_amd64.deb",
+        "name": "libwayland-egl1",
+        "sha256": "7c5c3429028b39b9432792db08cb218c43891df439ebc648b83ebee676a80ec5",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/w/wayland/libwayland-egl1_1.23.1-3_amd64.deb",
+        "version": "1.23.1-3"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 39732,
+        "filename": "libxcursor1_1.2.3-1_amd64.deb",
+        "name": "libxcursor1",
+        "sha256": "bb0dbf58b804faaa74ed9efdae61c4b14bb0b4855680798f63e5ca6a4954976b",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libx/libxcursor/libxcursor1_1.2.3-1_amd64.deb",
+        "version": "1:1.2.3-1"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 20228,
+        "filename": "libxfixes3_6.0.0-2+b4_amd64.deb",
+        "name": "libxfixes3",
+        "sha256": "3fdd95d86d8e9d63e11f52070935c8f9f912c36aa3b17338d969f7685f3ed4fb",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libx/libxfixes/libxfixes3_6.0.0-2+b4_amd64.deb",
+        "version": "1:6.0.0-2+b4"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 78896,
+        "filename": "libxi6_1.8.2-1_amd64.deb",
+        "name": "libxi6",
+        "sha256": "093d0903f35bb7a9f6815180ee040e6951fecf9b66c128cd72f064710210606e",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libx/libxi/libxi6_1.8.2-1_amd64.deb",
+        "version": "2:1.8.2-1"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 112700,
+        "filename": "libxkbcommon0_1.7.0-2_amd64.deb",
+        "name": "libxkbcommon0",
+        "sha256": "f75ee544f55acc6a271debfab3ea4ae0458afc89d81cfe1a71137e07d4895b86",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libx/libxkbcommon/libxkbcommon0_1.7.0-2_amd64.deb",
+        "version": "1.7.0-2"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 36312,
+        "filename": "libxrandr2_1.5.4-1+b3_amd64.deb",
+        "name": "libxrandr2",
+        "sha256": "11e3490de93a8bbee3daba719cb8e1325a26fb3c125525c34bdcb7deb05eb9b2",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libx/libxrandr/libxrandr2_1.5.4-1+b3_amd64.deb",
+        "version": "2:1.5.4-1+b3"
+      },
+      {
+        "architecture": "amd64",
+        "bytes": 16984,
+        "filename": "libxss1_1.2.3-1+b3_amd64.deb",
+        "name": "libxss1",
+        "sha256": "302d4a97800429fa0d67ae2e0e8e3adc1228b12d25d3d3cca6c9d24eeff40a6c",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/libx/libxss/libxss1_1.2.3-1+b3_amd64.deb",
+        "version": "1:1.2.3-1+b3"
+      },
+      {
+        "architecture": "all",
+        "bytes": 216756,
+        "filename": "x11-common_7.7+24_all.deb",
+        "name": "x11-common",
+        "sha256": "6705bb9e0b000a73be8262a8a0abfee9d3dbd1ccecd7ba77c35791739924db68",
+        "url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/pool/main/x/xorg/x11-common_7.7+24_all.deb",
+        "version": "1:7.7+24"
+      }
+    ],
+    "repository": {
+      "base_url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/",
+      "component": "main",
+      "inrelease_sha256": "479b90c018144287bcb57a80c96cb04b3f2f881e0ad635f77aee0c658821d44a",
+      "inrelease_url": "https://apt.sys.truenas.net/halfmoon/nightlies/debian/dists/trixie/InRelease",
+      "packages_path": "main/binary-amd64/Packages",
+      "packages_sha256": "a49b50d2e02abf9c39f2e9ae5a6df377a7f41993215b7918990b902df4b06e93",
+      "signer_fingerprint": "64F75CB93467E495243A27C031AAC6F320998A97",
+      "suite": "trixie"
+    },
+    "requested": [
+      "libsdl2-2.0-0"
+    ],
+    "required_by": "harboros-ffmpeg",
+    "schema_version": 1
+  },
+  "assembly_inputs": {
+    "installer_commit": "dacbabf8d2227afb1a17c059cf12b462b90f5f9c",
+    "installer_archive_sha256": "992f022aad38f618707969f28e0d8334bb167f2075c697f1293f08283e6885f8",
+    "source_installer_iso_sha256": "d88f23e10bd140f343ec5ba5fb196627a69e69172719e153aafd04cc5b2fc093",
+    "base_receipt_sha256": "254d8a708b382f9b8f700bff39afbf01c57291fdeec6d0ca39f2c86af41d018a",
+    "build_image_id": "sha256:982bd35b040bdb17f5c18c9ed2db623bc99ed8082b6d8ff08edd50e4e2f9f567",
+    "kernel_rebuilt": false
+  }
+}
