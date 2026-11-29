@@ -1,0 +1,45 @@
+name: Inspect the previous OTA origin
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    if: github.repository == 'HarborNAS/scale-build' && github.ref == 'refs/heads/dev-newui' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Read known update and component paths
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_MAX_ATTEMPTS: "1"
+          AWS_PAGER: ""
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" ]]; then
+            echo "The legacy credentials are unavailable on this repository."
+            exit 1
+          fi
+          python3 scripts/inventory_legacy_r2.py "$RUNNER_TEMP/legacy-inventory"
+      - name: Seal the original metadata for offline recovery
+        run: |
+          set -euo pipefail
+          umask 077
+          tar -C "$RUNNER_TEMP/legacy-inventory" -czf - . | openssl cms -encrypt -binary -aes-256-gcm \
+            -outform DER -out "$RUNNER_TEMP/legacy-inventory.cms" .github/legacy-r2-recovery.pem
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: sealed-legacy-inventory
+          path: ${{ runner.temp }}/legacy-inventory.cms
+          if-no-files-found: error
+          retention-days: 2
