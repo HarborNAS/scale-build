@@ -307,7 +307,7 @@ class ProductProfileTests(unittest.TestCase):
         formal_inputs = formal['on']['workflow_dispatch']['inputs']
         self.assertEqual(test_inputs['webui']['default'], 'develop')
         self.assertEqual(test_inputs['middleware']['default'], 'develop')
-        self.assertTrue(test_inputs['releaseUpdate']['default'])
+        self.assertFalse(test_inputs['releaseUpdate']['default'])
         self.assertIn('version', formal_inputs)
         self.assertNotIn('webui', formal_inputs)
         self.assertNotIn('releaseUpdate', formal_inputs)
