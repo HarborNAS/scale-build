@@ -118,6 +118,6 @@ patches:
     upstream_commit: 1749a8c669b3e152fa1e161d180a3a4918613458
     topic: scheduled_replication_month
     severity: high
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: f51b06dffc3e13ffa94bb6157002ea18773c8058
     license_classification: open_source_review_required
