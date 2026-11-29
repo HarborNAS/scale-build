@@ -171,5 +171,5 @@ patches:
     topic: scheduled_replication_month
     severity: high
     disposition: backported
-    harbor_commit: f51b06dffc3e13ffa94bb6157002ea18773c8058
+    harbor_commit: 0b5ede8d9c5b659e2db8ccd054a6aa29aab40985
     license_classification: open_source_review_required
