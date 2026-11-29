@@ -113,6 +113,23 @@ def validate_v2_closure(lock: dict) -> None:
                 patch.get("rationale", "")).strip():
             raise CallError(f"Patch row {index} requires license classification and rationale")
 
+    security = lock.get("security_baseline")
+    decisions = security.get("decisions") if isinstance(security, dict) else None
+    required_components = {"kernel", "openzfs", "truenas_samba", "nvme_tcp"}
+    if (not isinstance(security, dict) or security.get("source_release") != "25.10.8"
+            or not isinstance(decisions, list)):
+        raise CallError("Release-lock v2 requires the TrueNAS 25.10.8 minimum security baseline")
+    if {row.get("component") for row in decisions if isinstance(row, dict)} != required_components:
+        raise CallError("Security baseline must cover kernel, OpenZFS, Samba, and NVMe/TCP")
+    for row in decisions:
+        if row.get("status") not in ("included", "backported", "not_applicable", "pending_ancestor_check"):
+            raise CallError(f"Invalid security baseline status for {row.get('component')}")
+        commits = row.get("upstream_commits")
+        if not isinstance(commits, list) or any(not SHA.fullmatch(str(commit)) for commit in commits):
+            raise CallError(f"Invalid security baseline commits for {row.get('component')}")
+        if row["status"] in ("included", "backported") and not commits:
+            raise CallError(f"Resolved security baseline requires upstream commits for {row.get('component')}")
+
     excluded = lock.get("excluded_capabilities")
     if not isinstance(excluded, list) or not REQUIRED_EXCLUSIONS.issubset(excluded):
         raise CallError("Release-lock v2 must explicitly exclude TrueNAS Connect, HA, native S3, "
@@ -140,8 +157,11 @@ def assert_v2_publishable(lock: dict) -> None:
                   if source.get("license_classification") == "enterprise_restricted"]
     pending = [row["upstream_commit"] for row in lock["patch_provenance"]
                if row.get("disposition") == "pending"]
+    pending_security = [row["component"] for row in lock["security_baseline"]["decisions"]
+                        if row.get("status") == "pending_ancestor_check"]
     unverified = [name for name, row in lock["compatibility_matrix"].items()
                   if not isinstance(row, dict) or row.get("status") != "verified"]
-    if restricted or pending or unverified:
+    if restricted or pending or pending_security or unverified:
         raise CallError(f"Release closure is incomplete: restricted_sources={restricted}; "
-                        f"pending_patches={pending}; unverified_compatibility={unverified}")
+                        f"pending_patches={pending}; pending_security={pending_security}; "
+                        f"unverified_compatibility={unverified}")

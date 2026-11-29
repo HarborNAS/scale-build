@@ -74,6 +74,12 @@ def v2_fixture():
     result['build_container'] = {'image': 'harbornas/release-builder', 'digest': 'sha256:' + 'c' * 64}
     result['webui_dependencies'] = {'yarn_lock_sha256': 'd' * 64}
     result['patch_provenance'] = []
+    result['security_baseline'] = {
+        'source_release': '25.10.8',
+        'decisions': [{
+            'component': component, 'status': 'included', 'upstream_commits': ['e' * 40],
+        } for component in ('kernel', 'openzfs', 'truenas_samba', 'nvme_tcp')],
+    }
     result['excluded_capabilities'] = [
         'ha', 'native_s3', 'truenas_connect', 'webshare_truesearch', 'enterprise_tiering',
     ]
@@ -199,6 +205,7 @@ class ProductProfileTests(unittest.TestCase):
             lambda lock: lock['apt_snapshot']['repositories'][0].update(packages_sha256='moving'),
             lambda lock: lock['build_container'].update(digest='latest'),
             lambda lock: lock['webui_dependencies'].update(yarn_lock_sha256='moving'),
+            lambda lock: lock['security_baseline']['decisions'].pop(),
             lambda lock: lock['excluded_capabilities'].remove('truenas_connect'),
             lambda lock: lock['sources']['rclone'].update(repository='https://github.com/truenas/truenas-connect'),
         ):
@@ -349,6 +356,11 @@ class ProductProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(CallError, '27.0 GA baseline'):
             assert_publishable(value)
         value['upstream_baseline'].update(status='locked', commit='f' * 40)
+        value['security_baseline']['decisions'][0].update(
+            status='pending_ancestor_check', upstream_commits=[])
+        with self.assertRaisesRegex(CallError, 'pending_security'):
+            assert_publishable(value)
+        value['security_baseline']['decisions'][0].update(status='included', upstream_commits=['e' * 40])
         for row in [*value['packages'].values(), *value['runtime']['packages'].values()]:
             row['release_eligible'] = True
         value['acceptance'] = {
