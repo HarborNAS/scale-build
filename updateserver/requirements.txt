@@ -1,3 +1,4 @@
+awscli==1.42.64
 boto3==1.40.64
 cos-python-sdk-v5==1.9.46
 requests>=2.32.4,<3

@@ -9,6 +9,8 @@ import os
 from pathlib import Path
 import re
 import secrets
+import subprocess
+from tempfile import TemporaryDirectory
 from time import time_ns
 from urllib.parse import urlsplit
 
@@ -209,8 +211,9 @@ class R2:
         import boto3
         from botocore.config import Config
 
-        endpoint = origin_from_setting('R2_ENDPOINT')
-        if not re.fullmatch(r'[0-9a-f]{32}(?:\.[a-z0-9-]+)?\.r2\.cloudflarestorage\.com', urlsplit(endpoint).hostname):
+        self.endpoint = origin_from_setting('R2_ENDPOINT')
+        if not re.fullmatch(r'[0-9a-f]{32}(?:\.[a-z0-9-]+)?\.r2\.cloudflarestorage\.com',
+                            urlsplit(self.endpoint).hostname):
             raise ValueError('R2_ENDPOINT must identify the Cloudflare R2 account endpoint')
         self.origin = origin_from_setting('R2_PUBLIC_URL')
         self.prefix = os.environ.get('R2_PREFIX') or 'scale'
@@ -219,15 +222,26 @@ class R2:
         if scope == 'stable' and (self.origin != STABLE_ORIGIN or self.prefix != 'scale'):
             raise ValueError('Stable publication requires the production update origin and scale root')
         self.bucket = required('R2_BUCKET')
-        self.client = boto3.client('s3', region_name='auto', endpoint_url=endpoint,
+        self.client = boto3.client('s3', region_name='auto', endpoint_url=self.endpoint,
                                    aws_access_key_id=required('R2_ACCESS_KEY_ID'),
                                    aws_secret_access_key=required('R2_SECRET_ACCESS_KEY'),
                                    config=Config(request_checksum_calculation='when_required'))
 
     def put_new(self, key, asset):
-        with asset.open_source() as source:
-            self.client.put_object(Bucket=self.bucket, Key=key, Body=source, ContentType=asset.content_type,
-                                   IfNoneMatch='*')
+        # Ignore ambient AWS credentials and profiles when signing for this R2 account.
+        env = {k: v for k, v in os.environ.items() if not k.startswith(('AWS_', 'R2_', 'QCLOUD_'))}
+        env.update(AWS_ACCESS_KEY_ID=required('R2_ACCESS_KEY_ID'),
+                   AWS_SECRET_ACCESS_KEY=required('R2_SECRET_ACCESS_KEY'),
+                   AWS_CONFIG_FILE=os.devnull, AWS_SHARED_CREDENTIALS_FILE=os.devnull,
+                   AWS_REQUEST_CHECKSUM_CALCULATION='when_required')
+        with TemporaryDirectory() as directory:
+            body = asset.source
+            if isinstance(body, bytes):  # The generated checksum file has the public artifact name.
+                body = Path(directory) / 'checksum'
+                body.write_bytes(asset.source)
+            subprocess.run(['aws', 's3api', 'put-object', '--endpoint-url', self.endpoint, '--region', 'auto',
+                            '--bucket', self.bucket, '--key', key, '--body', str(body),
+                            '--content-type', asset.content_type, '--if-none-match', '*'], env=env, check=True)
 
     def existing_json(self, key, allow_missing):
         from botocore.exceptions import ClientError
