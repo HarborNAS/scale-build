@@ -84,6 +84,18 @@ def validate_v2_closure(lock: dict) -> None:
                 raise CallError(f"APT snapshot requires {field}")
         if not FINGERPRINT.fullmatch(str(repository.get("signing_fingerprint", ""))):
             raise CallError("APT snapshot requires the reviewed signing fingerprint")
+    apt_manifest = apt.get("manifest")
+    if not isinstance(apt_manifest, dict):
+        raise CallError("APT snapshot requires the exact builder repository configuration")
+    base_url = _credential_free_https(apt_manifest.get("base-url"), "APT snapshot manifest")
+    internal_url = _credential_free_https(apt_manifest.get("base-url-internal"), "APT snapshot manifest")
+    if base_url != internal_url or any(term in base_url.lower() for term in ("nightly", "latest")):
+        raise CallError("Formal APT builds require one immutable snapshot URL for public and internal lanes")
+    if not str(apt_manifest.get("url", "")).strip() or not str(apt_manifest.get("distribution", "")).strip():
+        raise CallError("APT snapshot manifest requires repository path and distribution")
+    if not str(apt_manifest.get("components", "")).strip() or not isinstance(
+            apt_manifest.get("additional"), list):
+        raise CallError("APT snapshot manifest requires components and additional repository closure")
 
     container = lock.get("build_container")
     if not isinstance(container, dict) or not re.fullmatch(

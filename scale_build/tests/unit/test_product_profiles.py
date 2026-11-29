@@ -65,12 +65,19 @@ def v2_fixture():
             'tree_sha256': f'{index:x}' * 64, 'license_classification': 'open_source',
             'license_expression': 'GPL-3.0-or-later', 'license_files': ['LICENSE'],
         }
-    result['apt_snapshot'] = {'repositories': [{
-        'snapshot_id': 'debian-trixie-2026-11-29T00:00:00Z',
-        'base_url': 'https://snapshot.debian.org/archive/debian/20261129T000000Z',
-        'suite': 'trixie', 'inrelease_sha256': 'a' * 64, 'packages_sha256': 'b' * 64,
-        'signing_fingerprint': 'A' * 40,
-    }]}
+    snapshot_url = 'https://snapshot.debian.org/archive/debian/20261129T000000Z/'
+    result['apt_snapshot'] = {
+        'manifest': {
+            'base-url': snapshot_url, 'base-url-internal': snapshot_url,
+            'url': 'debian/', 'distribution': 'trixie', 'components': 'main', 'additional': [],
+        },
+        'repositories': [{
+            'snapshot_id': 'debian-trixie-2026-11-29T00:00:00Z',
+            'base_url': snapshot_url + 'debian/',
+            'suite': 'trixie', 'inrelease_sha256': 'a' * 64, 'packages_sha256': 'b' * 64,
+            'signing_fingerprint': 'A' * 40,
+        }],
+    }
     result['build_container'] = {'image': 'harbornas/release-builder', 'digest': 'sha256:' + 'c' * 64}
     result['webui_dependencies'] = {'yarn_lock_sha256': 'd' * 64}
     result['patch_provenance'] = []
@@ -189,13 +196,14 @@ class ProductProfileTests(unittest.TestCase):
             }):
                 original = {'sources': [
                     {'name': name, 'repo': 'old', 'branch': 'moving'} for name in lock['sources']
-                ], 'external-packages': {}}
+                ], 'apt-repos': {'base-url': 'https://moving.invalid/nightlies/'}, 'external-packages': {}}
                 result = apply_release_lock(original)
                 for source in result['sources']:
                     pin = lock['sources'][source['name']]
                     self.assertEqual(source['repo'], pin['repository'])
                     self.assertEqual(source['branch'], pin['commit'])
                     verify_source_pin(source['name'], pin['commit'], pin['repository'] + '.git')
+                self.assertEqual(result['apt-repos'], lock['apt_snapshot']['manifest'])
 
     def test_v2_requires_full_closure_and_excludes_truenas_connect(self):
         for mutate in (

@@ -139,6 +139,7 @@ def apply_release_lock(manifest: dict) -> dict:
         if declared != locked:
             raise CallError("Build manifest and release lock source closure differ: "
                             f"unlocked={sorted(declared - locked)}; unbuilt={sorted(locked - declared)}")
+        result['apt-repos'] = copy.deepcopy(lock['apt_snapshot']['manifest'])
     external = result.setdefault("external-packages", {})
     for package, repository in PACKAGES.items():
         pin = lock["packages"][package]
