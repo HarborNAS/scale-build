@@ -2,6 +2,11 @@ name: Inspect the previous OTA origin
 
 on:
   workflow_dispatch:
+    inputs:
+      issue_download_grants:
+        description: Seal six-hour read grants for the objects confirmed by this inventory
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -23,6 +28,7 @@ jobs:
           AWS_EC2_METADATA_DISABLED: "true"
           AWS_MAX_ATTEMPTS: "1"
           AWS_PAGER: ""
+          ISSUE_DOWNLOAD_GRANTS: ${{ inputs.issue_download_grants }}
         run: |
           set -euo pipefail
           umask 077
@@ -30,7 +36,9 @@ jobs:
             echo "The legacy credentials are unavailable on this repository."
             exit 1
           fi
-          python3 scripts/inventory_legacy_r2.py "$RUNNER_TEMP/legacy-inventory"
+          args=()
+          if [[ "$ISSUE_DOWNLOAD_GRANTS" == true ]]; then args+=(--issue-download-grants); fi
+          python3 scripts/inventory_legacy_r2.py "$RUNNER_TEMP/legacy-inventory" "${args[@]}"
       - name: Seal the original metadata for offline recovery
         run: |
           set -euo pipefail

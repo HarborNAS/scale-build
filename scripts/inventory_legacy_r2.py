@@ -1,4 +1,5 @@
 """Read legacy catalog bytes, public component metadata and referenced update availability."""
+import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -6,7 +7,6 @@ import json
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tempfile
 
 
@@ -63,7 +63,16 @@ def parse_index(data, summary):
     return {}
 
 
-def inventory(root):
+def signed_get(key):
+    command = ['aws', 's3', 'presign', f's3://{BUCKET}/{key}', '--endpoint-url', ENDPOINT,
+               '--region', 'auto', '--expires-in', '21600', '--no-cli-pager']
+    result = subprocess.run(command, capture_output=True)
+    if result.returncode:
+        raise RuntimeError('Failed to create an offline recovery grant')
+    return result.stdout.decode('ascii').strip()
+
+
+def inventory(root, issue_download_grants=False):
     root.mkdir(parents=True, exist_ok=False)
     report, summary = {}, Counter()
     # Listing is an independent diagnostic. Known URLs are read even if listing is denied.
@@ -107,10 +116,19 @@ def inventory(root):
             report[key] = result
             summary['Checksum ' + result['status']] += 1
 
+    if issue_download_grants:
+        # Only exact binaries already read through this endpoint may reach the fixed recovery recipient.
+        readable = [key for key in objects if report[key]['status'] == 'OK']
+        grants = {key: signed_get(key) for key in readable}
+        (root / 'grants.json').write_text(json.dumps(grants) + '\n')
     (root / 'receipt.json').write_text(json.dumps(report, indent=2) + '\n')
     for category, count in sorted(summary.items()):
         print(f'{category}: {count}')
 
 
 if __name__ == '__main__':
-    inventory(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory', type=Path)
+    parser.add_argument('--issue-download-grants', action='store_true')
+    args = parser.parse_args()
+    inventory(args.directory, args.issue_download_grants)
