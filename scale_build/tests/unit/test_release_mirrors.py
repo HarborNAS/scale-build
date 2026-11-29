@@ -63,8 +63,11 @@ def test_bootstrap_order_identity_and_idempotent_retry(r2):
     assert r2.client.writes == [KEY, CATALOG]
     index = json.loads(r2.client.data[KEY])
     assert index[PRIOR]['checksum'] == entry(PRIOR)['checksum']
+    assert index[PRIOR]['date'] == '2026-11-26T14:21:18+00:00'
+    assert index[VERSION]['date'] == '2026-11-29T04:51:33+00:00'
     assert list(index) == [PRIOR, VERSION]
     assert list(json.loads(r2.client.data[CATALOG])['trains']) == [TRAIN]
+    assert json.loads(r2.client.data[CATALOG])['trains_redirection'] == {TRAIN: TRAIN}
     original = dict(r2.client.data)
     r2.publish_index(TRAIN, entry(), entry(PRIOR))
     assert r2.client.data == original and r2.client.writes == [KEY, CATALOG]
@@ -169,6 +172,67 @@ def test_public_readback_rejects_wrong_bytes_and_redirects():
     reply.status_code = 302
     with pytest.raises(RuntimeError, match='HTTP 302'):
         pub.matches_public(session, 'https://example.test/image.iso', asset)
+
+
+def test_reviewed_pilot_receipt_requires_qualified_lineage_and_artifact_bytes(tmp_path):
+    baseline = Path('releases/pilot-baselines') / f'{PRIOR}.json'
+    assets = [pub.Asset('target.iso', b'iso', 'a' * 64, 3), pub.Asset('target.update', b'update', 'b' * 64, 6)]
+    q = {'system_version': VERSION, 'product': 'HarborOS Nexus', 'architecture': 'amd64',
+         'channel': 'manual-public-prerelease', 'tested_upgrade_from': PRIOR,
+         'artifacts': {'iso': {'sha256': 'a' * 64, 'bytes': 3}, 'update': {'sha256': 'b' * 64, 'bytes': 6}},
+         'appliance_acceptance': {gate: 'passed' for gate in
+                                  ('new_install', 'native_upgrade', 'boot_environment_rollback', 'reboot')}}
+    path = tmp_path / 'approved.json'
+
+    def load():
+        path.write_bytes(json.dumps(q).encode())
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        return pub.baseline_from_receipt(baseline, path, digest, VERSION, assets)
+
+    assert load()['checksum'] == 'b9d3a165eb0e9c43ee125ffb93fbfa26de60d6776341eec6df1d8f63768673a9'
+    assert load()['filesize'] == 2395439104
+    with pytest.raises(ValueError, match='SHA-256'):
+        pub.baseline_from_receipt(baseline, path, '0' * 64, VERSION, assets)
+    q['tested_upgrade_from'] = VERSION
+    with pytest.raises(ValueError, match='cover'):
+        load()
+    q['tested_upgrade_from'] = PRIOR
+    q['artifacts']['update']['bytes'] += 1
+    with pytest.raises(ValueError, match='media'):
+        load()
+
+
+def test_pilot_notes_are_in_the_client_filename_format_and_refer_to_public_release():
+    path = Path('releases/pilot-notes') / f'HarborOS-{VERSION}.release-notes.txt'
+    notes = path.read_text(encoding='ascii')
+    assert f'https://github.com/HarborNAS/scale-build/releases/tag/nexus-{VERSION}-rc4.2' in notes
+    assert 'Back up' in notes
+
+
+@pytest.mark.parametrize('bad_notes', [False, True])
+def test_public_release_notes_and_both_mirrors_precede_pilot_index(bad_notes):
+    args = ['publish', 'index', '--train', TRAIN, '--version', VERSION, '--initialize',
+            '--baseline-receipt', 'baseline.json', '--qualification', 'qualification.json',
+            '--qualification-sha256', 'a' * 64]
+    assets = [pub.Asset(f'HarborOS-{VERSION}.update', b'new', 'a' * 64, 3)]
+    with patch.object(sys, 'argv', args), patch.object(pub, 'release_assets', return_value=assets), \
+         patch.object(pub, 'baseline_from_receipt', return_value=entry(PRIOR)), patch.object(pub, 'R2') as adapter, \
+         patch.object(pub, 'publish_assets') as publish:
+        r2 = adapter.return_value
+        r2.prefix, r2.origin = 'pilot/scale', 'https://downloads.example.org'
+        if bad_notes:
+            publish.side_effect = [None, None, ValueError('notes readback failed')]
+            with pytest.raises(ValueError, match='notes readback'):
+                pub.main()
+            r2.publish_index.assert_not_called()
+        else:
+            pub.main()
+            r2.publish_index.assert_called_once()
+        cos_check, r2_check, notes_write = publish.call_args_list
+        assert cos_check.args[1:] == (pub.COS_ORIGIN, 'test', assets, None)
+        assert r2_check.args[1:] == (r2.origin, f'pilot/scale/{TRAIN}', assets, None)
+        assert notes_write.args[3][0].name == f'HarborOS-{VERSION}.release-notes.txt'
+        assert notes_write.args[-1] == r2.put_new
 
 
 def test_missing_artifact_blocks_index():

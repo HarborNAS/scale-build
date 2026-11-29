@@ -1,0 +1,2 @@
+HarborOS Nexus RC4.2 pilot for enrolled RC3 appliances. Back up the configuration and pause the Harbor services that write data before installation.
+https://github.com/HarborNAS/scale-build/releases/tag/nexus-26.04.0-20261129-045133-rc4.2

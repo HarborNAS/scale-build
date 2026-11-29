@@ -39,7 +39,7 @@ class Asset:
 
     @property
     def content_type(self):
-        return 'text/plain' if self.name.endswith('.sha256') else 'application/octet-stream'
+        return 'text/plain' if self.name.endswith(('.sha256', '.txt')) else 'application/octet-stream'
 
 
 def release_assets(directory, version):
@@ -59,20 +59,44 @@ def release_assets(directory, version):
     return assets
 
 
-def baseline_release(path, expected, target):
-    match = re.fullmatch(r'TrueNAS-SCALE-(26\.04\.0-[0-9]{8}-[0-9]{6})\.update', path.name)
-    if not match or not re.fullmatch(r'26\.04\.0-[0-9]{8}-[0-9]{6}', target) or match[1] >= target:
+def baseline_metadata(filename, digest, size, target):
+    match = re.fullmatch(r'TrueNAS-SCALE-(26\.04\.0-[0-9]{8}-[0-9]{6})\.update', filename)
+    if (not match or not re.fullmatch(r'26\.04\.0-[0-9]{8}-[0-9]{6}', target) or match[1] >= target
+            or not re.fullmatch(r'[0-9a-f]{64}', digest) or type(size) is not int or size <= 0):
         raise ValueError('Expected an earlier timestamped Nexus update as the pilot baseline')
+    # The client looks up the installed release but never needs to download it to upgrade.
+    return dict(version=match[1], filename=f'HarborOS-{match[1]}.update', checksum=digest,
+                filesize=size, profile='EARLY_ADOPTER')
+
+
+def baseline_release(path, expected, target):
     if not expected:
         expected = Path(str(path) + '.sha256').read_text(encoding='ascii').split()[0]
     with path.open('rb') as source:
         digest = hashlib.file_digest(source, 'sha256').hexdigest()
-    if digest != expected or not path.stat().st_size:
+    if digest != expected:
         raise ValueError('Pilot baseline checksum or size mismatch')
-    # The client needs its installed version's metadata before it can look for an upgrade.
-    # It never downloads this old build; only the new release is sent to the mirrors.
-    return dict(version=match[1], filename=f'HarborOS-{match[1]}.update', checksum=digest,
-                filesize=path.stat().st_size, profile='EARLY_ADOPTER')
+    return baseline_metadata(path.name, digest, path.stat().st_size, target)
+
+
+def baseline_from_receipt(path, qualification, approved_sha256, target, assets):
+    evidence = qualification.read_bytes()
+    if hashlib.sha256(evidence).hexdigest() != approved_sha256:
+        raise ValueError('Pilot qualification SHA-256 differs from the approved release')
+    q = json.loads(evidence)
+    recorded = json.loads(path.read_bytes())
+    baseline = baseline_metadata(recorded['update'], recorded['update_sha256'], recorded['update_size_bytes'], target)
+    if (baseline['version'] != recorded['system_version'] or baseline['version'] != q.get('tested_upgrade_from')
+            or q.get('system_version') != target or q.get('product') != 'HarborOS Nexus'
+            or q.get('architecture') != 'amd64' or q.get('channel') != 'manual-public-prerelease'
+            or any(q['appliance_acceptance'].get(gate) != 'passed'
+                   for gate in ('native_upgrade', 'new_install', 'boot_environment_rollback', 'reboot'))):
+        raise ValueError('The approved Nexus qualification does not cover this pilot upgrade')
+    for asset in (a for a in assets if a.name.endswith(('.iso', '.update'))):
+        approved = q['artifacts'][asset.name.rsplit('.', 1)[1]]
+        if (asset.sha256, asset.size) != (approved['sha256'], approved['bytes']):
+            raise ValueError(f'Pilot media differs from the approved qualification: {asset.name}')
+    return baseline
 
 
 def matches_public(session, url, asset):
@@ -170,7 +194,8 @@ class R2:
         catalog_key = f'{self.prefix}/trains_v2.json'
         entries_key = f'{self.prefix}/{train}/releases.json'
         if baseline:
-            expected = {'trains': {train: {'description': 'HarborOS Nexus pilot'}}, 'trains_redirection': {}}
+            expected = {'trains': {train: {'description': 'HarborOS Nexus isolated RC3 to RC4.2 pilot'}},
+                        'trains_redirection': {train: train}}
             catalog, _ = self.existing_json(catalog_key, allow_missing=True)
             if catalog is not None and catalog != expected:
                 raise ValueError('Pilot train catalog already exists with different contents')
@@ -185,12 +210,15 @@ class R2:
         changed = False
         for record in records:
             version = record['version']
+            if baseline:
+                build_time = datetime.strptime(version, '26.04.0-%Y%m%d-%H%M%S').replace(tzinfo=timezone.utc)
+                record = dict(record, date=build_time.isoformat())
             if version in entries:
                 if not all(entries[version].get(k) == v for k, v in record.items()):
                     raise ValueError(f'Different existing OTA release: {version}')
                 continue  # Keep the original date, changelog, and any other metadata.
-            entries[version] = dict(record, date=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f'),
-                                    changelog='')
+            entries[version] = {'date': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%f'),
+                                'changelog': '', **record}
             changed = True
         if changed:
             self.write_json(entries_key, entries, etag)
@@ -220,8 +248,12 @@ def main():
     parser.add_argument('--mirror', choices=['both', 'cos', 'r2'], default='both')
     parser.add_argument('--directory', type=Path, default=Path('tmp/release'))
     parser.add_argument('--initialize', action='store_true', help='create a missing isolated test index')
-    parser.add_argument('--baseline-update', type=Path, help='local original update for pilot client identification')
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--baseline-update', type=Path, help='local original update for pilot client identification')
+    source.add_argument('--baseline-receipt', type=Path, help='reviewed metadata for the internal baseline')
     parser.add_argument('--baseline-sha256', help='expected original digest if the baseline has no adjacent .sha256')
+    parser.add_argument('--qualification', type=Path, help='approved target Nexus-qualification.json')
+    parser.add_argument('--qualification-sha256', help='pinned digest of the target qualification')
     args = parser.parse_args()
     if not re.fullmatch(r'[0-9][A-Za-z0-9.-]*', args.version or ''):
         parser.error('Expected a release version')
@@ -235,12 +267,30 @@ def main():
         parser.error('Updating an index requires verification of both public mirrors')
     r2 = R2(scope) if args.mirror != 'cos' else None
     if args.initialize and (args.operation != 'index' or args.train != 'TrueNAS-SCALE-Halfmoon-Nightlies'
-                            or r2.prefix != 'pilot/scale' or not args.baseline_update):
-        parser.error('Initialization requires pilot/scale, the original Nexus Nightlies train and a local baseline')
-    if not args.initialize and (args.baseline_update or args.baseline_sha256):
+                            or r2.prefix != 'pilot/scale' or not (args.baseline_update or args.baseline_receipt)):
+        parser.error('Initialization requires pilot/scale, the original Nexus Nightlies train and a verified baseline')
+    if not args.initialize and (args.baseline_update or args.baseline_receipt):
         parser.error('Baseline metadata is only used during explicit pilot initialization')
-    baseline = baseline_release(args.baseline_update, args.baseline_sha256, args.version) if args.initialize else None
+    if args.baseline_sha256 and not args.baseline_update:
+        parser.error('--baseline-sha256 applies only to --baseline-update')
+    if args.baseline_receipt and not (args.qualification and args.qualification_sha256):
+        parser.error('Receipt-based initialization requires --qualification and --qualification-sha256')
+    if not args.baseline_receipt and (args.qualification or args.qualification_sha256):
+        parser.error('Qualification arguments apply only to a reviewed baseline receipt')
+    baseline = None
     assets = release_assets(args.directory, args.version)
+    if args.baseline_update:
+        baseline = baseline_release(args.baseline_update, args.baseline_sha256, args.version)
+    if args.baseline_receipt:
+        baseline = baseline_from_receipt(args.baseline_receipt, args.qualification, args.qualification_sha256,
+                                         args.version, assets)
+    if baseline:
+        notes_path = (Path(__file__).resolve().parents[1] / 'releases/pilot-notes' /
+                      f'HarborOS-{args.version}.release-notes.txt')
+        text = notes_path.read_bytes()
+        if not text.strip():
+            raise ValueError('Missing pilot release notes')
+        notes = Asset(notes_path.name, text, hashlib.sha256(text).hexdigest(), len(text))
     upload = args.operation == 'upload'
     with requests.Session() as session:
         session.trust_env = False  # Mirror verification must use anonymous HTTP, including on credentialed runners.
@@ -250,6 +300,9 @@ def main():
             directory = f'{r2.prefix}/{args.train}'
             publish_assets(session, r2.origin, directory, assets, r2.put_new if upload else None)
             if not upload:
+                if baseline:
+                    # Devices fetch this object separately when opening the upgrade.
+                    publish_assets(session, r2.origin, directory, [notes], r2.put_new)
                 update = next(a for a in assets if a.name.endswith('.update'))
                 profile = 'GENERAL'
                 if is_test:
