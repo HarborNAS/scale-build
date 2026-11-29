@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 from time import time_ns
 from urllib.parse import urlsplit
 
@@ -117,17 +118,76 @@ def matches_public(session, url, asset):
         return True
 
 
+def probe_cos_create_only(client):
+    """Check COS's actual collision response when bucket versioning is not readable."""
+    from qcloud_cos.cos_exception import CosServiceError
+
+    marker = secrets.token_hex(16)
+    key = f'test/.release-checks/{marker}.txt'
+    body = marker.encode('ascii')
+    asset = Asset(key, body, hashlib.sha256(body).hexdigest(), len(body))
+    url = f'{COS_ORIGIN}/{key}'
+    request = dict(Bucket=COS_BUCKET, Key=key, Body=body, ContentType='text/plain', ForbidOverwrite='true')
+    with requests.Session() as session:
+        session.trust_env = False
+        if matches_public(session, url, asset):
+            raise ValueError('Unexpected existing COS probe object')
+        first = client.put_object(**request)
+
+        def version_id(result):
+            return next((v for k, v in result.items() if k.lower() == 'x-cos-version-id'), None)
+
+        owned_versions = [version_id(first)]
+        try:
+            if owned_versions[0]:
+                raise ValueError('COS returned a version ID; refusing to publish immutable release keys')
+            try:
+                second = client.put_object(**request)
+            except CosServiceError as error:
+                if error.get_status_code() != 409 or error.get_error_code() != 'FileAlreadyExists':
+                    raise
+            else:
+                owned_versions.append(version_id(second))
+                raise ValueError('COS accepted the duplicate probe; refusing to upload release files')
+        finally:
+            for owned in dict.fromkeys(reversed(owned_versions)):
+                if owned:
+                    target = dict(VersionId=owned)
+                elif matches_public(session, url, asset):
+                    target = {}
+                else:
+                    raise RuntimeError(f'Cannot verify ownership of COS probe {key} for cleanup')
+                try:
+                    client.delete_object(Bucket=COS_BUCKET, Key=key, **target)
+                except CosServiceError as error:
+                    if error.get_status_code() != 403 or error.get_error_code() != 'AccessDenied':
+                        raise
+                    print(f'COS denied deletion of probe {key} version {owned}; owner cleanup required.', flush=True)
+
+
 def cos_uploader():
     from qcloud_cos import CosConfig, CosS3Client
+    from qcloud_cos.cos_exception import CosServiceError
 
     client = CosS3Client(CosConfig(Region=COS_REGION, SecretId=required('QCLOUD_ACCESS_KEY_ID'),
                                    SecretKey=required('QCLOUD_SECRET_ACCESS_KEY'), Scheme='https'))
+    checked = set()
 
     def put(key, asset):
         # COS ignores ForbidOverwrite in versioned buckets. Do not issue an unconditional write.
-        versioning = {k.rsplit('}', 1)[-1]: v for k, v in client.get_bucket_versioning(Bucket=COS_BUCKET).items()}
-        if versioning not in ({}, {'VersioningConfiguration': None}):
-            raise ValueError('COS bucket versioning prevents guaranteed create-only publication')
+        scope = key.split('/', 1)[0]
+        if scope not in checked:
+            try:
+                setting = client.get_bucket_versioning(Bucket=COS_BUCKET)
+            except CosServiceError as error:
+                if scope != 'test' or error.get_status_code() != 403 or error.get_error_code() != 'AccessDenied':
+                    raise
+                probe_cos_create_only(client)
+            else:
+                versioning = {k.rsplit('}', 1)[-1]: v for k, v in setting.items()}
+                if versioning not in ({}, {'VersioningConfiguration': None}):
+                    raise ValueError('COS bucket versioning prevents guaranteed create-only publication')
+            checked.add(scope)
         with asset.open_source() as source:
             client.put_object(Bucket=COS_BUCKET, Key=key, Body=source, ContentType=asset.content_type,
                               ForbidOverwrite='true')
