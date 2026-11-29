@@ -3,7 +3,7 @@ set -euo pipefail
 upstream=${1:?prior installer ISO}
 version=$(python3 -c 'import json; print(json.load(open("inputs/parameters.json"))["version"])')
 release=assembly/release
-update="$release/TrueNAS-SCALE-$version.update"
+update=$(realpath -e "$release/TrueNAS-SCALE-$version.update")
 image="$release/TrueNAS-SCALE-$version-HarborOS.iso"
 test -f "$update" && test ! -e "$image"
 echo "d88f23e10bd140f343ec5ba5fb196627a69e69172719e153aafd04cc5b2fc093  $upstream" | sha256sum -c -
@@ -35,6 +35,10 @@ xorriso -as mkisofs -iso-level 3 -R -V ISOIMAGE -o "$work/candidate.iso" \
     -graft-points "/=$tree" "/TrueNAS.update=$update" "/live/filesystem.squashfs=iso-work/rc4-live.squashfs"
 xorriso -osirrox on -indev "$work/candidate.iso" -extract /TrueNAS.update "$work/readback.update" \
     -extract /live/filesystem.squashfs "$work/readback-live.squashfs"
+for member in "$work/readback.update" "$work/readback-live.squashfs"; do
+    test -f "$member" && test ! -L "$member" || { echo "Expected an embedded regular file: $member" >&2; exit 1; }
+done
+test "$(stat -c %s "$work/candidate.iso")" -gt "$(stat -c %s "$update")"
 cmp "$update" "$work/readback.update"
 cmp iso-work/rc4-live.squashfs "$work/readback-live.squashfs"
 test "$(unsquashfs -cat "$work/readback-live.squashfs" etc/version)" = "$version"

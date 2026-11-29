@@ -6,6 +6,7 @@ import shutil
 import tarfile
 import tempfile
 import time
+from pathlib import Path
 import json
 
 import requests
@@ -18,6 +19,7 @@ from scale_build.config import TRUENAS_VENDOR
 from scale_build.config import PRESERVE_ISO
 
 from .bootstrap import umount_chroot_basedir
+from .installer_identity import clear_installer_machine_id
 from .manifest import get_image_version, update_file_path
 from .utils import run_in_chroot
 
@@ -90,6 +92,7 @@ def make_iso_file():
     os.makedirs(CD_DIR, exist_ok=True)
 
     # Let's make squashfs now while pruning away the fat
+    clear_installer_machine_id(Path(CHROOT_BASEDIR))
     tmp_truenas_path = os.path.join(TMP_DIR, 'truenas.squashfs')
     with tempfile.NamedTemporaryFile(mode='w') as exclude_file:
         exclude_file.write('\n'.join(pruning_cd_basedir_contents()))
