@@ -76,8 +76,8 @@ patches:
     upstream_commit: a916adb9cf334e2c5e8293b68df88022ae114c67
     topic: encryption_keys_dataset_rename
     severity: high
-    disposition: needs_manual_adaptation
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: f4d1c24a7c59be515f91f552545767aaa59b34cf
     license_classification: open_source_review_required
   - component: middleware
     upstream_commit: d37e30e4b44875d10b9b30231cce08ef211f6c59
