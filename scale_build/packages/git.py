@@ -54,7 +54,9 @@ class GitPackageMixin:
         self.validate_checkout()
         pin = source_pin(self.name)
         if pin is not None:
-            checkout_pinned_source(self.source_path, pin['repository'], pin['commit'], self.git_args)
+            checkout_pinned_source(
+                self.source_path, pin['repository'], pin['commit'], self.git_args, pin.get('tree_sha256'),
+            )
             observed = self.retrieve_current_remote_origin_and_sha()
             verify_source_pin(self.name, observed['sha'], observed['url'])
             self.update_git_manifest()

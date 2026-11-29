@@ -255,7 +255,7 @@ class ProductProfileTests(unittest.TestCase):
                     apply_release_lock({'sources': []})
 
     def test_pinned_checkout_reproduces_commit_after_branch_moves(self):
-        from scale_build.product_profiles import checkout_pinned_source
+        from scale_build.product_profiles import checkout_pinned_source, source_tree_sha256
         import subprocess
         with tempfile.TemporaryDirectory() as folder:
             repository = Path(folder) / 'origin'
@@ -280,6 +280,10 @@ class ProductProfileTests(unittest.TestCase):
             checkout = Path(folder) / 'build'
             checkout_pinned_source(str(checkout), str(repository), first, ['git'])
             self.assertEqual((checkout / 'source.txt').read_text(), 'old')
+            tree_digest = source_tree_sha256(checkout, ['git'])
+            checkout_pinned_source(str(checkout), str(repository), first, ['git'], tree_digest)
+            with self.assertRaisesRegex(CallError, 'tree digest'):
+                checkout_pinned_source(str(checkout), str(repository), first, ['git'], '0' * 64)
             (checkout / 'source.txt').write_text('local changes')
             with self.assertRaises(CallError):
                 checkout_pinned_source(str(checkout), str(repository), first, ['git'])

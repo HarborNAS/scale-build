@@ -230,7 +230,17 @@ def source_pin_from_lock(lock: dict, package: str) -> dict | None:
     return lock['components'][SOURCE_NAMES[package]] if package in SOURCE_NAMES else None
 
 
-def checkout_pinned_source(path: str, repository: str, commit: str, git_args: list[str]) -> None:
+def source_tree_sha256(path: str | Path, git_args: list[str]) -> str:
+    """Hash the complete Git tree listing (modes, paths, and content-bound blob IDs)."""
+    import subprocess
+    listing = subprocess.check_output(
+        [*git_args, '-C', str(path), 'ls-tree', '-r', '-z', '--full-tree', 'HEAD'],
+    )
+    return hashlib.sha256(listing).hexdigest()
+
+
+def checkout_pinned_source(path: str, repository: str, commit: str, git_args: list[str],
+                           expected_tree_sha256: str | None = None) -> None:
     """Reproduce an older lock even after its discovery branch moves."""
     import subprocess
     source = Path(path)
@@ -250,6 +260,8 @@ def checkout_pinned_source(path: str, repository: str, commit: str, git_args: li
     actual = subprocess.check_output([*git_args, '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip()
     if actual != commit:
         raise CallError("Fetched source differs from the immutable release commit")
+    if expected_tree_sha256 and source_tree_sha256(source, git_args) != expected_tree_sha256:
+        raise CallError("Fetched source tree digest differs from the immutable release lock")
 
 
 def assert_publishable(lock: dict) -> None:
