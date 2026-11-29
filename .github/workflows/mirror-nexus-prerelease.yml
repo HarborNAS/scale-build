@@ -1,0 +1,77 @@
+name: Mirror an approved Nexus prerelease
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Nexus prerelease tag
+        required: true
+        type: string
+      qualification_sha256:
+        description: Approved SHA-256 of Nexus-qualification.json
+        required: true
+        type: string
+      target:
+        description: Download mirror
+        required: true
+        type: choice
+        options:
+          - cos
+          - r2-test
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-nexus-prerelease-${{ inputs.target }}-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.repository == 'HarborNAS/scale-build' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+      QUALIFICATION_SHA: ${{ inputs.qualification_sha256 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Fetch and verify published images
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^nexus-(26\.04\.0-[0-9]{8}-[0-9]{6})-rc[0-9]+(\.[0-9]+)?$ ]]
+          version="${BASH_REMATCH[1]}"
+          [[ "$QUALIFICATION_SHA" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == true')" == true ]]
+          gh release download "$RELEASE_TAG" --dir "$RUNNER_TEMP/parts" \
+            --pattern 'Nexus-qualification.json' --pattern 'HarborOS-parts.json' \
+            --pattern "TrueNAS-SCALE-${version}-HarborOS.iso.part*" --pattern "TrueNAS-SCALE-${version}.update.part*"
+          python3 scripts/prepare_nexus_prerelease_mirror.py "$RELEASE_TAG" "$QUALIFICATION_SHA" \
+            "$RUNNER_TEMP/parts" "$RUNNER_TEMP/images"
+          echo "MIRROR_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Publish to Tencent COS test
+        if: inputs.target == 'cos'
+        env:
+          QCLOUD_ACCESS_KEY_ID: ${{ secrets.QCLOUD_SECRETID }}
+          QCLOUD_SECRET_ACCESS_KEY: ${{ secrets.QCLOUD_SECRETKEY }}
+        run: |
+          bash updateserver/publish.sh upload --mirror cos --scope test --version "$MIRROR_VERSION" \
+            --train TrueNAS-SCALE-Halfmoon-Nightlies --directory "$RUNNER_TEMP/images"
+      - name: Publish to the Cloudflare R2 pilot
+        if: inputs.target == 'r2-test'
+        env:
+          R2_ENDPOINT: ${{ vars.HARBOROS_TEST_R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.HARBOROS_TEST_R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ vars.HARBOROS_TEST_R2_PUBLIC_URL }}
+          R2_PREFIX: ${{ vars.HARBOROS_TEST_R2_PREFIX }}
+          R2_ACCESS_KEY_ID: ${{ secrets.HARBOROS_TEST_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.HARBOROS_TEST_R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$R2_PREFIX" == pilot/scale ]]
+          bash updateserver/publish.sh upload --mirror r2 --scope test --version "$MIRROR_VERSION" \
+            --train TrueNAS-SCALE-Halfmoon-Nightlies --directory "$RUNNER_TEMP/images"
