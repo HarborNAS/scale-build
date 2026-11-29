@@ -11,6 +11,7 @@ from urllib.parse import urlparse, unquote
 import yaml
 from .exceptions import CallError
 from .driver_materials import validate_nvidia_material
+from .release_lock_v2 import assert_v2_publishable, validate_v2_closure, v2_source_pin
 
 PROFILE_FILE = Path(os.environ.get("BUILDER_DIR", ".")) / "conf" / "harboros-products.yaml"
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -57,9 +58,9 @@ def release_build_epoch() -> int | None:
 
 
 def validate_release_lock(lock: dict) -> dict:
-    if not isinstance(lock, dict) or lock.get("schema_version") != 1 or lock.get(
+    if not isinstance(lock, dict) or lock.get("schema_version") not in (1, 2) or lock.get(
             "product") != "nexus" or lock.get("architecture") != "amd64":
-        raise CallError("Expected a Nexus/amd64 release manifest, schema_version 1")
+        raise CallError("Expected a Nexus/amd64 release manifest, schema_version 1 or 2")
     epoch = source_date_epoch(lock)
     version = str(lock.get("system_version", ""))
     if not re.fullmatch(r"26\.04\.0-NEXUS-[0-9A-Za-z.-]+", version):
@@ -103,6 +104,8 @@ def validate_release_lock(lock: dict) -> dict:
         raise CallError("External model runtime requires locked runtime packages")
     if 'drivers' in lock:
         validate_nvidia_material(lock['drivers'].get('nvidia', {}))
+    if lock["schema_version"] == 2:
+        validate_v2_closure(lock)
     return lock
 
 
@@ -127,9 +130,15 @@ def apply_release_lock(manifest: dict) -> dict:
     if 'drivers' in lock:
         result.setdefault('extensions', {})['nvidia'] = dict(lock['drivers']['nvidia'])
     for source in result["sources"]:
-        if source["name"] in SOURCE_NAMES:
-            pin = lock["components"][SOURCE_NAMES[source["name"]]]
-            source.update(repo=pin["repository"], branch=pin["ref"])
+        pin = source_pin_from_lock(lock, source["name"])
+        if pin is not None:
+            source.update(repo=pin["repository"], branch=pin["commit"] if lock["schema_version"] == 2 else pin["ref"])
+    if lock["schema_version"] == 2:
+        declared = {source["name"] for source in result["sources"]}
+        locked = set(lock["sources"])
+        if declared != locked:
+            raise CallError("Build manifest and release lock source closure differ: "
+                            f"unlocked={sorted(declared - locked)}; unbuilt={sorted(locked - declared)}")
     external = result.setdefault("external-packages", {})
     for package, repository in PACKAGES.items():
         pin = lock["packages"][package]
@@ -174,9 +183,9 @@ def apply_release_lock(manifest: dict) -> dict:
 
 def verify_source_pin(package: str, actual_commit: str, actual_repository: str) -> None:
     lock = release_lock()
-    if lock is None or package not in SOURCE_NAMES:
+    pin = source_pin_from_lock(lock, package) if lock else None
+    if pin is None:
         return
-    pin = lock["components"][SOURCE_NAMES[package]]
     if actual_commit != pin["commit"] or actual_repository.removesuffix(
             ".git") != pin["repository"].removesuffix(".git"):
         raise CallError(f"{package} checkout does not match the immutable release source pin")
@@ -211,7 +220,14 @@ def verify_unprovisioned_image(root: Path) -> None:
 
 def source_pin(package: str) -> dict | None:
     lock = release_lock()
-    return lock['components'][SOURCE_NAMES[package]] if lock and package in SOURCE_NAMES else None
+    return source_pin_from_lock(lock, package) if lock else None
+
+
+def source_pin_from_lock(lock: dict, package: str) -> dict | None:
+    pin = v2_source_pin(lock, package)
+    if pin is not None:
+        return pin
+    return lock['components'][SOURCE_NAMES[package]] if package in SOURCE_NAMES else None
 
 
 def checkout_pinned_source(path: str, repository: str, commit: str, git_args: list[str]) -> None:
@@ -237,6 +253,7 @@ def checkout_pinned_source(path: str, repository: str, commit: str, git_args: li
 
 
 def assert_publishable(lock: dict) -> None:
+    assert_v2_publishable(lock)
     items = {**lock['packages'], **lock.get('runtime', {}).get('packages', {})}
     blocked = [name for name, item in items.items() if item.get(
         'release_eligible') is not True or item.get('blocking_reasons')]

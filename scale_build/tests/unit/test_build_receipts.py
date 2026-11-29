@@ -75,6 +75,12 @@ class BuildReceiptTests(unittest.TestCase):
         self.assertEqual(result['source_builds'][0]['build_tools']['node'], 'v24.14.1')
         self.assertNotIn('secret_env', json.dumps(result))
         self.assertNotIn('SENTRY_AUTH_TOKEN', json.dumps(result))
+        sbom, _ = receipts.read_checked_json(candidate / 'harbornas.spdx.json')
+        provenance, _ = receipts.read_checked_json(candidate / 'harbornas.provenance.json')
+        self.assertEqual(sbom['spdxVersion'], 'SPDX-2.3')
+        self.assertEqual(len(sbom['packages']), len(self.inventory))
+        self.assertEqual(provenance['predicateType'], 'https://slsa.dev/provenance/v1')
+        self.assertEqual(provenance['subject'][0]['digest']['sha256'], digest)
 
     def test_missing_shared_middleware_target_receipt_fails_closed(self):
         (self.packages / ('middlewared' + receipts.SOURCE_RECEIPT_SUFFIX)).unlink()

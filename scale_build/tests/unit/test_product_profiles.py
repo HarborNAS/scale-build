@@ -41,6 +41,49 @@ def fixture():
     return result
 
 
+def v2_fixture():
+    result = fixture()
+    result['schema_version'] = 2
+    result['upstream_baseline'] = {
+        'release': '27.0', 'status': 'pending_ga', 'commit': None,
+        'repository': 'https://github.com/truenas/middleware',
+    }
+    result['sources'] = {}
+    repositories = {
+        'kernel': 'https://github.com/HarborNAS/linux',
+        'openzfs': 'https://github.com/HarborNAS/zfs',
+        'truenas_samba': 'https://github.com/HarborNAS/samba',
+        'scst': 'https://github.com/HarborNAS/scst',
+        'zettarepl': 'https://github.com/HarborNAS/zettarepl',
+        'rclone': 'https://github.com/HarborNAS/rclone',
+        'truenas': 'https://github.com/HarborNAS/middleware',
+        'truenas_webui': 'https://github.com/HarborNAS/webui',
+    }
+    for index, (name, repository) in enumerate(repositories.items(), 1):
+        result['sources'][name] = {
+            'repository': repository, 'commit': f'{index:x}' * 40, 'ref': 'harbor/27.0',
+            'tree_sha256': f'{index:x}' * 64, 'license_classification': 'open_source',
+            'license_expression': 'GPL-3.0-or-later', 'license_files': ['LICENSE'],
+        }
+    result['apt_snapshot'] = {'repositories': [{
+        'snapshot_id': 'debian-trixie-2026-11-29T00:00:00Z',
+        'base_url': 'https://snapshot.debian.org/archive/debian/20261129T000000Z',
+        'suite': 'trixie', 'inrelease_sha256': 'a' * 64, 'packages_sha256': 'b' * 64,
+        'signing_fingerprint': 'A' * 40,
+    }]}
+    result['build_container'] = {'image': 'harbornas/release-builder', 'digest': 'sha256:' + 'c' * 64}
+    result['webui_dependencies'] = {'yarn_lock_sha256': 'd' * 64}
+    result['patch_provenance'] = []
+    result['excluded_capabilities'] = [
+        'ha', 'native_s3', 'truenas_connect', 'webshare_truesearch', 'enterprise_tiering',
+    ]
+    result['compatibility_matrix'] = {
+        name: {'status': 'verified', 'contract': name + '-v1'} for name in (
+            'middleware_api', 'webui_api', 'database_migration', 'boot_environment_rollback')
+    }
+    return result
+
+
 class ProductProfileTests(unittest.TestCase):
     def test_standard_halfmoon_version_is_bound_to_the_locked_utc_epoch(self):
         lock = fixture()
@@ -128,6 +171,42 @@ class ProductProfileTests(unittest.TestCase):
                 verify_source_pin('truenas_webui', 'a' * 40, 'https://github.com/HarborNAS/webui.git')
                 with self.assertRaises(CallError):
                     verify_source_pin('truenas_webui', 'c' * 40, 'https://github.com/HarborNAS/webui')
+
+    def test_v2_pins_every_declared_source_to_its_exact_commit(self):
+        lock = v2_fixture()
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'release.json'
+            path.write_text(json.dumps(lock), encoding='utf-8')
+            with patch.dict(os.environ, {
+                'HARBOROS_PRODUCT': 'nexus', 'HARBOROS_ARCHITECTURE': 'amd64',
+                'HARBOROS_RELEASE_MANIFEST': str(path),
+            }):
+                original = {'sources': [
+                    {'name': name, 'repo': 'old', 'branch': 'moving'} for name in lock['sources']
+                ], 'external-packages': {}}
+                result = apply_release_lock(original)
+                for source in result['sources']:
+                    pin = lock['sources'][source['name']]
+                    self.assertEqual(source['repo'], pin['repository'])
+                    self.assertEqual(source['branch'], pin['commit'])
+                    verify_source_pin(source['name'], pin['commit'], pin['repository'] + '.git')
+
+    def test_v2_requires_full_closure_and_excludes_truenas_connect(self):
+        for mutate in (
+            lambda lock: lock['sources'].pop('kernel'),
+            lambda lock: lock['sources']['kernel'].update(commit='stable/27'),
+            lambda lock: lock['sources']['openzfs'].pop('tree_sha256'),
+            lambda lock: lock['apt_snapshot']['repositories'][0].update(packages_sha256='moving'),
+            lambda lock: lock['build_container'].update(digest='latest'),
+            lambda lock: lock['webui_dependencies'].update(yarn_lock_sha256='moving'),
+            lambda lock: lock['excluded_capabilities'].remove('truenas_connect'),
+            lambda lock: lock['sources']['rclone'].update(repository='https://github.com/truenas/truenas-connect'),
+        ):
+            with self.subTest(mutate=mutate):
+                lock = v2_fixture()
+                mutate(lock)
+                with self.assertRaises(CallError):
+                    validate_release_lock(lock)
 
     def test_wrong_arch_old_mutable_version_and_unpinned_sources_fail(self):
         for mutate in (lambda x: x.update(architecture='riscv64'),
@@ -266,6 +345,10 @@ class ProductProfileTests(unittest.TestCase):
         value = fixture()
         with self.assertRaises(CallError):
             assert_publishable(value)
+        value = v2_fixture()
+        with self.assertRaisesRegex(CallError, '27.0 GA baseline'):
+            assert_publishable(value)
+        value['upstream_baseline'].update(status='locked', commit='f' * 40)
         for row in [*value['packages'].values(), *value['runtime']['packages'].values()]:
             row['release_eligible'] = True
         value['acceptance'] = {

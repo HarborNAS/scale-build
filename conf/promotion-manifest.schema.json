@@ -28,7 +28,7 @@
         "type": "object", "additionalProperties": false,
         "required": ["kind", "filename", "size_bytes", "sha256"],
         "properties": {
-          "kind": {"enum": ["iso", "update", "build_receipt", "artifact_readback", "gpu_driver_materials", "acceptance_evidence", "gpu_recognition", "ffmpeg_sbom", "ffmpeg_provenance", "assembly_receipt", "checksum"]},
+          "kind": {"enum": ["iso", "update", "build_receipt", "sbom", "provenance", "artifact_readback", "gpu_driver_materials", "acceptance_evidence", "gpu_recognition", "ffmpeg_sbom", "ffmpeg_provenance", "assembly_receipt", "checksum"]},
           "filename": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$"},
           "size_bytes": {"type": "integer", "minimum": 1},
           "sha256": {"$ref": "#/definitions/sha256"}

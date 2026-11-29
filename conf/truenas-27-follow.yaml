@@ -1,0 +1,123 @@
+schema_version: 1
+upstream_baseline:
+  release: "27.0"
+  status: pending_ga
+  repository: https://github.com/truenas/middleware
+  discovery_ref: stable/27
+  commit: null
+  publication_blocked: true
+
+scope:
+  architecture: amd64
+  edition: single_node_community
+  excluded_capabilities:
+    - ha
+    - native_s3
+    - truenas_connect
+    - webshare_truesearch
+    - enterprise_tiering
+
+policy:
+  critical_security_decision_days: 7
+  reliability_backport_cadence: monthly
+  whole_upstream_merge_allowed: false
+  license_review_required: true
+
+repositories:
+  middleware:
+    upstream: https://github.com/truenas/middleware
+    ref: stable/27
+  webui:
+    upstream: https://github.com/truenas/webui
+    ref: stable/27
+  linux:
+    upstream: https://github.com/truenas/linux
+    ref: truenas/linux-6.18
+  zfs:
+    upstream: https://github.com/truenas/zfs
+    ref: truenas/zfs-2.4-release
+  samba:
+    upstream: https://github.com/truenas/samba
+    ref: SCALE-v4-23-stable
+  scst:
+    upstream: https://github.com/truenas/scst
+    ref: truenas-3.11.0-pre
+
+patches:
+  - component: middleware
+    upstream_commit: 6184258376caa0796bf2b7a329dd9a67450398dc
+    topic: container_image_path_traversal
+    severity: critical
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: middleware
+    upstream_commit: c0250bb7913c6d4b569d4536ec97f5938317894f
+    topic: permission_check_resolved_path
+    severity: critical
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: middleware
+    upstream_commit: 73b9dd025a1d75ed63fd21491629804e3107af6a
+    topic: audit_download_path
+    severity: high
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: middleware
+    upstream_commit: 4737f18a3d80239cb6a3e72b37526a202f5f91ac
+    topic: password_history_corruption
+    severity: high
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: middleware
+    upstream_commit: a916adb9cf334e2c5e8293b68df88022ae114c67
+    topic: encryption_keys_dataset_rename
+    severity: high
+    disposition: needs_manual_adaptation
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: middleware
+    upstream_commit: d37e30e4b44875d10b9b30231cce08ef211f6c59
+    topic: iscsi_extent_resize
+    severity: high
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: middleware
+    upstream_commit: b370f9c758b46b6ef04546d18aeefa1bb7d446cc
+    topic: missing_disk_replacement
+    severity: high
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: middleware
+    upstream_commit: 15abbc7f771e2c81e5ee09ae1064668c55e2202f
+    topic: app_upgrade_failure_propagation
+    severity: high
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: middleware
+    upstream_commit: f832349f52f77c693c78fe54b517023b23618dae
+    topic: gpu_uuid_replacement
+    severity: high
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: webui
+    upstream_commit: bf8952a7a06f4c3a0fa458c053ac831d52920b4d
+    topic: session_timeout
+    severity: high
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required
+  - component: webui
+    upstream_commit: 1749a8c669b3e152fa1e161d180a3a4918613458
+    topic: scheduled_replication_month
+    severity: high
+    disposition: applicable_pending_backport
+    harbor_commit: null
+    license_classification: open_source_review_required

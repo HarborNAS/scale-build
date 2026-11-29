@@ -94,6 +94,18 @@ def validate_promotion(manifest, lock, directory):
             or receipt.get('product') != 'nexus' or receipt.get('architecture') != 'amd64'
             or receipt.get('locked_external_packages') != expected_external):
         raise CallError('Native build receipt differs from the promotion lock')
+    sbom = document(only('sbom')['filename'], 'sbom')
+    if (sbom.get('spdxVersion') != 'SPDX-2.3' or sbom.get('dataLicense') != 'CC0-1.0'
+            or not sbom.get('packages')):
+        raise CallError('Stable promotion requires a non-empty SPDX 2.3 appliance SBOM')
+    provenance = document(only('provenance')['filename'], 'provenance')
+    receipt_sha = by_name[only('build_receipt')['filename']]['sha256']
+    if (provenance.get('_type') != 'https://in-toto.io/Statement/v1'
+            or provenance.get('predicateType') != 'https://slsa.dev/provenance/v1'
+            or not any(subject.get('name') == 'build-receipt.json'
+                       and subject.get('digest', {}).get('sha256') == receipt_sha
+                       for subject in provenance.get('subject', []))):
+        raise CallError('Stable promotion provenance does not bind the native build receipt')
     proof = document(only('artifact_readback')['filename'], 'artifact_readback')
     if (proof.get('update', {}).get('sha256') != update['sha256']
             or proof.get('iso', {}).get('sha256') != image['sha256']

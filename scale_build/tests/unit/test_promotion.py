@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from scale_build.exceptions import CallError
 from scale_build.promotion import validate_promotion
-from scale_build.tests.unit.test_product_profiles import fixture
+from scale_build.tests.unit.test_product_profiles import v2_fixture
 from scale_build.tests.unit.test_driver_materials import MATERIAL
 from scale_build.product_profiles import apply_release_lock
 
@@ -17,7 +17,8 @@ class PromotionTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.lock = fixture()
+        self.lock = v2_fixture()
+        self.lock['upstream_baseline'].update(status='locked', commit='f' * 40)
         self.lock['status'] = 'stable'
         self.lock['scope'] = {'external_publication': True}
         self.lock['drivers'] = {'nvidia': dict(MATERIAL)}
@@ -38,6 +39,16 @@ class PromotionTests(unittest.TestCase):
             'locked_external_packages': {
                 **self.lock['packages'], **self.lock['runtime']['packages'],
             }}).encode())
+        receipt_sha = self.rows[-1]['sha256']
+        self.add('sbom', 'harbornas.spdx.json', json.dumps({
+            'spdxVersion': 'SPDX-2.3', 'dataLicense': 'CC0-1.0',
+            'packages': [{'name': 'truenas'}],
+        }).encode())
+        self.add('provenance', 'harbornas.provenance.json', json.dumps({
+            '_type': 'https://in-toto.io/Statement/v1',
+            'predicateType': 'https://slsa.dev/provenance/v1',
+            'subject': [{'name': 'build-receipt.json', 'digest': {'sha256': receipt_sha}}],
+        }).encode())
         self.add('artifact_readback', 'readback.json', json.dumps({
             'source_commit': 'a' * 40, 'runtime_source_commit': 'a' * 40,
             'iso': {'sha256': self.rows[0]['sha256'], 'exact_update_payload_match': True,
@@ -111,7 +122,8 @@ class PromotionTests(unittest.TestCase):
         data['iso']['embedded_update_sha256'] = '0' * 64
         payload = json.dumps(data).encode()
         p.write_bytes(payload)
-        self.rows[3].update(size_bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+        readback = next(row for row in self.rows if row['kind'] == 'artifact_readback')
+        readback.update(size_bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest())
         with self.assertRaisesRegex(CallError, 'readback'):
             self.validate()
 
@@ -161,7 +173,9 @@ class PromotionTests(unittest.TestCase):
         pin = self.lock['runtime']['packages']['harboros-ffmpeg']
         pin['materials'] = {'producer': {'commit': 'b' * 40}}
         with patch('scale_build.product_profiles.release_lock', return_value=self.lock):
-            result = apply_release_lock({'sources': []})
+            result = apply_release_lock({'sources': [
+                {'name': name, 'repo': 'old', 'branch': 'moving'} for name in self.lock['sources']
+            ]})
         self.assertEqual(result['extensions']['nvidia'], MATERIAL)
         self.assertEqual(result['external-packages']['harboros-ffmpeg']['component_pin']['source_commit'], 'b' * 40)
 

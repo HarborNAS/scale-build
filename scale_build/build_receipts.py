@@ -7,7 +7,8 @@ import re
 import shlex
 
 from scale_build.exceptions import CallError
-from scale_build.product_profiles import SOURCE_NAMES
+from scale_build.product_profiles import SOURCE_NAMES, release_lock, source_pin_from_lock
+from scale_build.release_attestations import appliance_provenance, appliance_sbom
 from scale_build.utils.run import run
 
 RECEIPT_NAME = 'build-receipt.json'
@@ -100,7 +101,8 @@ def read_checked_json(path):
 
 def record_source_build(target, source_name, observed, filenames, package_dir, build_root, version, declared,
                         source_directory, source_epoch=None):
-    if source_name not in SOURCE_NAMES:
+    lock = release_lock()
+    if source_name not in SOURCE_NAMES and (lock is None or source_pin_from_lock(lock, source_name) is None):
         return
     if not re.fullmatch(r'[0-9a-f]{40}', str(observed.get('sha', ''))) or not observed.get('url'):
         raise CallError('A build receipt requires the actual source repository and full commit')
@@ -128,7 +130,9 @@ def source_build_receipt_matches(target, source_name, commit, package_dir, lock)
     except CallError:
         return False
     source = receipt.get('source', {})
-    pin = lock['components'][SOURCE_NAMES[source_name]]
+    pin = source_pin_from_lock(lock, source_name)
+    if pin is None:
+        return False
     return (source.get('commit') == pin['commit']
             and source.get('repository', '').removesuffix('.git') == pin['repository'].removesuffix('.git')
             and receipt.get('schema_version') == 1 and receipt.get('build_target') == target
@@ -137,16 +141,19 @@ def source_build_receipt_matches(target, source_name, commit, package_dir, lock)
             and receipt.get('source_date_epoch') == lock['source_date_epoch'])
 
 
-def locked_build_targets(manifest):
+def locked_build_targets(manifest, lock=None):
     targets = {}
+    locked_names = set(SOURCE_NAMES) if lock is None else {
+        source['name'] for source in manifest['sources'] if source_pin_from_lock(lock, source['name']) is not None
+    }
     for source in manifest['sources']:
-        if source['name'] not in SOURCE_NAMES:
+        if source['name'] not in locked_names:
             continue
         targets[source['name']] = source['name']
         for child in source.get('subpackages', []):
             targets[child['name']] = source['name']
-    if set(targets.values()) != set(SOURCE_NAMES):
-        raise CallError('Both locked WebUI and middleware sources require build receipts')
+    if set(targets.values()) != locked_names:
+        raise CallError('Every locked source requires build receipts')
     return targets
 
 
@@ -154,11 +161,13 @@ def validate_source_builds(lock, manifest, package_dir, inventory):
     receipts = []
     installed = {(item['package'], item['architecture']): item for item in inventory}
     observed_packages = set()
-    for target, source_name in sorted(locked_build_targets(manifest).items()):
+    expected_packages = set()
+    targets = locked_build_targets(manifest, lock)
+    for target, source_name in sorted(targets.items()):
         path = Path(package_dir) / (target + SOURCE_RECEIPT_SUFFIX)
         receipt, digest = read_checked_json(path)
         source = receipt.get('source', {})
-        pin = lock['components'][SOURCE_NAMES[source_name]]
+        pin = source_pin_from_lock(lock, source_name)
         if (receipt.get('schema_version') != 1 or receipt.get('build_target') != target
                 or receipt.get('system_version') != lock['system_version']
                 or receipt.get('source_date_epoch') != lock['source_date_epoch'] or source.get('name') != source_name
@@ -180,6 +189,7 @@ def validate_source_builds(lock, manifest, package_dir, inventory):
             if deb.is_symlink() or not deb.is_file() or checksum(deb) != artifact.get('sha256'):
                 raise CallError(f'Built Debian SHA256 mismatch: {filename}')
             fields = package_fields(deb)
+            expected_packages.add(fields['package'])
             if fields != artifact.get('fields') or fields['architecture'] not in (lock['architecture'], 'all'):
                 raise CallError(f'Built Debian fields/architecture differ from receipt: {filename}')
             actual = installed.get((fields['package'], fields['architecture']))
@@ -188,11 +198,9 @@ def validate_source_builds(lock, manifest, package_dir, inventory):
                     raise CallError(f'Installed package differs from built artifact: {fields["package"]}')
                 observed_packages.add(fields['package'])
         receipts.append(dict(receipt_sha256=digest, **receipt))
-    required = {'truenas-webui', 'truenas'}
-    if 'middlewared' in locked_build_targets(manifest):
-        required.add('middlewared')
-    if not required.issubset(observed_packages):
-        raise CallError('Rootfs is missing locked built packages: ' + ', '.join(sorted(required - observed_packages)))
+    if not expected_packages.issubset(observed_packages):
+        raise CallError('Rootfs is missing locked built packages: ' +
+                        ', '.join(sorted(expected_packages - observed_packages)))
     return receipts
 
 
@@ -213,6 +221,13 @@ def write_rootfs_build_receipt(root, package_dir, release_dir, lock, manifest):
                    release_lock_sha256=lock_digest,
                    source_builds=sources, locked_external_packages=external, rootfs_packages=inventory)
     output = Path(root) / 'usr/share/harboros' / RECEIPT_NAME
-    write_checked_json(output, receipt)
+    receipt_digest = write_checked_json(output, receipt)
     write_checked_json(Path(release_dir) / RECEIPT_NAME, receipt)
+    materials = {
+        'harbornas.spdx.json': appliance_sbom(lock, inventory, lock_digest),
+        'harbornas.provenance.json': appliance_provenance(lock, receipt_digest),
+    }
+    for filename, document in materials.items():
+        write_checked_json(output.parent / filename, document)
+        write_checked_json(Path(release_dir) / filename, document)
     return receipt
