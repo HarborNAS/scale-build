@@ -48,15 +48,15 @@ patches:
     upstream_commit: 6184258376caa0796bf2b7a329dd9a67450398dc
     topic: container_image_path_traversal
     severity: critical
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: 5915d5a5f30640292e60573f91df1f9c70082c43
     license_classification: open_source_review_required
   - component: middleware
     upstream_commit: c0250bb7913c6d4b569d4536ec97f5938317894f
     topic: permission_check_resolved_path
     severity: critical
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: 5915d5a5f30640292e60573f91df1f9c70082c43
     license_classification: open_source_review_required
   - component: middleware
     upstream_commit: 73b9dd025a1d75ed63fd21491629804e3107af6a
@@ -69,8 +69,8 @@ patches:
     upstream_commit: 4737f18a3d80239cb6a3e72b37526a202f5f91ac
     topic: password_history_corruption
     severity: high
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: 5915d5a5f30640292e60573f91df1f9c70082c43
     license_classification: open_source_review_required
   - component: middleware
     upstream_commit: a916adb9cf334e2c5e8293b68df88022ae114c67
@@ -111,8 +111,8 @@ patches:
     upstream_commit: bf8952a7a06f4c3a0fa458c053ac831d52920b4d
     topic: session_timeout
     severity: high
-    disposition: applicable_pending_backport
-    harbor_commit: null
+    disposition: backported
+    harbor_commit: 782072eb9881149e3325f1504dadae3b6634f3e1
     license_classification: open_source_review_required
   - component: webui
     upstream_commit: 1749a8c669b3e152fa1e161d180a3a4918613458
