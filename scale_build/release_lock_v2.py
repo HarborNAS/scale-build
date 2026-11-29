@@ -84,6 +84,8 @@ def validate_v2_closure(lock: dict) -> None:
                 raise CallError(f"APT snapshot requires {field}")
         if not FINGERPRINT.fullmatch(str(repository.get("signing_fingerprint", ""))):
             raise CallError("APT snapshot requires the reviewed signing fingerprint")
+        if not str(repository.get("packages_path", "")).strip() or ".." in repository["packages_path"]:
+            raise CallError("APT snapshot requires the exact safe Packages index path")
     apt_manifest = apt.get("manifest")
     if not isinstance(apt_manifest, dict):
         raise CallError("APT snapshot requires the exact builder repository configuration")

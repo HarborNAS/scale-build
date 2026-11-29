@@ -6,6 +6,8 @@ import re
 import requests
 import urllib.parse
 
+from scale_build.exceptions import CallError
+from scale_build.product_profiles import release_lock
 from scale_build.utils.manifest import get_apt_repos
 from scale_build.utils.run import run
 from scale_build.utils.paths import CACHE_DIR, HASH_DIR
@@ -20,6 +22,24 @@ INSTALLED_PACKAGES_REGEX = re.compile(r'([^\t]+)\t([^\t]+)\t([\S]+)\n')
 
 
 def get_repo_hash(repo_url: str, distribution: str) -> str:
+    lock = release_lock()
+    if lock and lock.get('schema_version') == 2:
+        matches = [row for row in lock['apt_snapshot']['repositories']
+                   if row['base_url'].rstrip('/') == repo_url.rstrip('/') and row['suite'] == distribution]
+        if len(matches) != 1:
+            raise CallError(f'APT repository is absent or ambiguous in the release lock: {repo_url} {distribution}')
+        pin = matches[0]
+        documents = []
+        for relative, field in (
+            (f'dists/{distribution}/InRelease', 'inrelease_sha256'),
+            (f'dists/{distribution}/{pin["packages_path"]}', 'packages_sha256'),
+        ):
+            resp = requests.get(urllib.parse.urljoin(repo_url, relative), timeout=60)
+            resp.raise_for_status()
+            if hashlib.sha256(resp.content).hexdigest() != pin[field]:
+                raise CallError(f'APT snapshot metadata differs from the release lock: {repo_url} {relative}')
+            documents.append(resp.content)
+        return hashlib.sha256(b''.join(documents) + repo_url.encode()).hexdigest()
     resp = requests.get(urllib.parse.urljoin(repo_url, os.path.join('dists', distribution, 'Release')), timeout=60)
     resp.raise_for_status()
     return hashlib.sha256(resp.content + repo_url.encode()).hexdigest()

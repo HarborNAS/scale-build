@@ -75,7 +75,7 @@ def v2_fixture():
             'snapshot_id': 'debian-trixie-2026-11-29T00:00:00Z',
             'base_url': snapshot_url + 'debian/',
             'suite': 'trixie', 'inrelease_sha256': 'a' * 64, 'packages_sha256': 'b' * 64,
-            'signing_fingerprint': 'A' * 40,
+            'signing_fingerprint': 'A' * 40, 'packages_path': 'main/binary-amd64/Packages',
         }],
     }
     result['build_container'] = {'image': 'harbornas/release-builder', 'digest': 'sha256:' + 'c' * 64}
