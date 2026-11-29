@@ -103,8 +103,19 @@ secrets `HARBOROS_TEST_R2_ACCESS_KEY_ID` and `HARBOROS_TEST_R2_SECRET_ACCESS_KEY
 and their stable equivalents only for the intended channels. The public stable
 update origin is `https://update.harboros.ai`, with prefix `scale`. The test
 prefix defaults to `scale` and can be isolated with `HARBOROS_TEST_R2_PREFIX`.
-COS continues to use `QCLOUD_SECRETID` and `QCLOUD_SECRETKEY`. Its account
-must be able to read bucket versioning before creating new objects.
+Before the pilot token expires, rotate both test repository secrets together
+using a new Cloudflare account API token with Object Read & Write limited to
+the pilot bucket. [Cloudflare R2 authentication](https://developers.cloudflare.com/r2/api/tokens/)
+
+For a published prerelease, run `mirror-nexus-prerelease.yml` twice using the
+same `tag` and `qualification_sha256` (the approved digest of `Nexus-qualification.json`).
+Select `target=cos` for Tencent and `target=r2-test` for Cloudflare. COS uses
+`QCLOUD_SECRETID` and `QCLOUD_SECRETKEY`. If COS denies the bucket-versioning
+read, the test publisher checks that COS rejects overwriting a probe object.
+If the cross-border upload fails, `target=cos-regional` issues encrypted,
+one-hour upload URLs for the authorized regional operator. Keep these URLs
+private and use public download URLs on the release page. After anonymous
+readback verifies both mirrors, dispatch `target=pilot-index` with the same tag and digest.
 
 For an explicitly configured pilot client, set the test prefix to `pilot/scale`.
 After the **new** image and update are uploaded, bootstrap the isolated feed with
