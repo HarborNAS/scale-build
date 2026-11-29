@@ -1,4 +1,4 @@
-name: Mirror an approved Nexus prerelease
+name: Publish approved Nexus prerelease downloads or pilot index
 
 on:
   workflow_dispatch:
@@ -12,12 +12,13 @@ on:
         required: true
         type: string
       target:
-        description: Download mirror
+        description: Regional download mirror or isolated RC3 pilot update index
         required: true
         type: choice
         options:
           - cos
           - r2-test
+          - pilot-index
 
 permissions:
   contents: read
@@ -61,9 +62,10 @@ jobs:
         run: |
           bash updateserver/publish.sh upload --mirror cos --scope test --version "$MIRROR_VERSION" \
             --train TrueNAS-SCALE-Halfmoon-Nightlies --directory "$RUNNER_TEMP/images"
-      - name: Publish to the Cloudflare R2 pilot
-        if: inputs.target == 'r2-test'
+      - name: Publish Cloudflare pilot files or enable the RC3 pilot update
+        if: inputs.target == 'r2-test' || inputs.target == 'pilot-index'
         env:
+          TARGET: ${{ inputs.target }}
           R2_ENDPOINT: ${{ vars.HARBOROS_TEST_R2_ENDPOINT }}
           R2_BUCKET: ${{ vars.HARBOROS_TEST_R2_BUCKET }}
           R2_PUBLIC_URL: ${{ vars.HARBOROS_TEST_R2_PUBLIC_URL }}
@@ -73,5 +75,13 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$R2_PREFIX" == pilot/scale ]]
-          bash updateserver/publish.sh upload --mirror r2 --scope test --version "$MIRROR_VERSION" \
-            --train TrueNAS-SCALE-Halfmoon-Nightlies --directory "$RUNNER_TEMP/images"
+          args=(--scope test --version "$MIRROR_VERSION" --train TrueNAS-SCALE-Halfmoon-Nightlies --directory "$RUNNER_TEMP/images")
+          case "$TARGET" in
+            r2-test)
+              bash updateserver/publish.sh upload --mirror r2 "${args[@]}" ;;
+            pilot-index)
+              bash updateserver/publish.sh index --initialize "${args[@]}" \
+                --baseline-receipt releases/pilot-baselines/26.04.0-20261126-142118.json \
+                --qualification "$RUNNER_TEMP/parts/Nexus-qualification.json" \
+                --qualification-sha256 "$QUALIFICATION_SHA" ;;
+          esac
