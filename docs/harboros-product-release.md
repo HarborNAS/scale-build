@@ -83,3 +83,34 @@ runs the publication gates. Before using the simple `version=26.04.0` flow for
 Harbor Assistant, the reviewed WebUI and middleware changes must be present on
 their `26.04.0` branches. The current repositories do not expose a `master`
 branch, so `develop` is the safe development default.
+
+## Download mirrors and online updates
+
+The test and stable workflows publish the complete ISO, update and their
+SHA-256 files under the historical Tencent COS `test/` or `stable/` paths.
+R2 uses `<prefix>/<train>/HarborOS-<version>.<extension>`. Public readback of
+both mirrors verifies the actual bytes before an online update can be offered.
+Test index publication is opt-in. Stable publication remains subject to the
+reviewed promotion manifest.
+
+Configure **separate** GitHub variables `HARBOROS_TEST_R2_ENDPOINT`,
+`HARBOROS_TEST_R2_BUCKET`, `HARBOROS_TEST_R2_PUBLIC_URL` and the corresponding
+`HARBOROS_STABLE_R2_*` settings. The endpoint is the account's private S3 API
+origin. The public URL is an HTTPS origin without a path. Set the bucket-scoped
+secrets `HARBOROS_TEST_R2_ACCESS_KEY_ID` and `HARBOROS_TEST_R2_SECRET_ACCESS_KEY`
+and their stable equivalents only for the intended channels. The public stable
+update origin is `https://update.harboros.ai`, with prefix `scale`. The test
+prefix defaults to `scale` and can be isolated with `HARBOROS_TEST_R2_PREFIX`.
+COS continues to use `QCLOUD_SECRETID` and `QCLOUD_SECRETKEY`. Its account
+must be able to read bucket versioning before creating new objects.
+
+For an explicitly configured pilot client, set the test prefix to `pilot/scale`.
+After the **new** image and update are uploaded, bootstrap the isolated feed with
+`bash updateserver/test-release.sh --scope test --initialize --baseline-update <RC3-update>`.
+Pass the original local `TrueNAS-SCALE-<version>.update` and its adjacent
+`.sha256` or provide the independently verified digest with `--baseline-sha256`.
+Only the predecessor's version, hash and size are published. The pilot client
+continues to report its original `TrueNAS-SCALE-Halfmoon-Nightlies` train and
+uses the `EARLY_ADOPTER` profile. Existing feeds are read and conditionally
+updated. An access failure, a conflicting object or a simultaneous index write
+stops publication. Inspect the conflicting data before retrying.

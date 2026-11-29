@@ -33,7 +33,7 @@ jobs:
           TRAIN="TrueNAS-SCALE-${CODE_NAME}"
           echo "TRUENAS_TRAIN=$TRAIN" >> "$GITHUB_OUTPUT"
       - name: Install promotion validation dependencies
-        run: sudo apt install -y python3-yaml python3-jsonschema
+        run: sudo apt install -y python3-venv python3-yaml python3-jsonschema
       - name: Validate stable publication evidence
         env:
           RELEASE_MANIFEST: ${{ inputs.releaseManifest }}
@@ -45,5 +45,12 @@ jobs:
             --manifest "$GITHUB_WORKSPACE/$PROMOTION_MANIFEST" --artifacts-dir "$GITHUB_WORKSPACE/tmp/release" \
             --expected-version "$EXPECTED_VERSION"
       - name: update releases.json
-        run: |
-          TRUENAS_VERSION=${{inputs.version}} TRUENAS_TRAIN=${{steps.set-version.outputs.TRUENAS_TRAIN}} ./updateserver/test-release.sh
+        env:
+          R2_ENDPOINT: ${{ vars.HARBOROS_STABLE_R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.HARBOROS_STABLE_R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ vars.HARBOROS_STABLE_R2_PUBLIC_URL }}
+          R2_ACCESS_KEY_ID: ${{ secrets.HARBOROS_STABLE_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.HARBOROS_STABLE_R2_SECRET_ACCESS_KEY }}
+          TRUENAS_VERSION: ${{ inputs.version }}
+          TRUENAS_TRAIN: ${{ steps.set-version.outputs.TRUENAS_TRAIN }}
+        run: bash updateserver/test-release.sh --scope stable

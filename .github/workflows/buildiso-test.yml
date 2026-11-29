@@ -22,7 +22,7 @@ name: build test iso
       releaseUpdate:
         description: update the test OTA index after upload
         required: true
-        default: true
+        default: false
         type: boolean
       strictRelease:
         description: use reviewed immutable candidate inputs
@@ -116,24 +116,24 @@ jobs:
         env:
           QCLOUD_ACCESS_KEY_ID: ${{ secrets.QCLOUD_SECRETID }}
           QCLOUD_SECRET_ACCESS_KEY: ${{ secrets.QCLOUD_SECRETKEY }}
+          R2_ENDPOINT: ${{ vars.HARBOROS_TEST_R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.HARBOROS_TEST_R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ vars.HARBOROS_TEST_R2_PUBLIC_URL }}
+          R2_ACCESS_KEY_ID: ${{ secrets.HARBOROS_TEST_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.HARBOROS_TEST_R2_SECRET_ACCESS_KEY }}
+          R2_PREFIX: ${{ vars.HARBOROS_TEST_R2_PREFIX }}
           TRUENAS_VERSION: ${{ steps.set-version.outputs.HarborNAS_VERSION }}
           TRUENAS_TRAIN: ${{ steps.set-version.outputs.TRUENAS_TRAIN }}
-        run: |
-          set -euo pipefail
-          isoFileName="TrueNAS-SCALE-${TRUENAS_VERSION}-HarborOS"; updateFileName="TrueNAS-SCALE-${TRUENAS_VERSION}"
-          coscli config add -b harboros-1317635745 -r ap-guangzhou -a willow --init-skip || true
-          for ext in iso iso.sha256; do coscli cp --secret-id "$QCLOUD_ACCESS_KEY_ID" --secret-key "$QCLOUD_SECRET_ACCESS_KEY" "./tmp/release/${isoFileName}.${ext}" "cos://willow/test/HarborOS-${TRUENAS_VERSION}.${ext}"; done
-          for ext in update update.sha256; do coscli cp --secret-id "$QCLOUD_ACCESS_KEY_ID" --secret-key "$QCLOUD_SECRET_ACCESS_KEY" "./tmp/release/${updateFileName}.${ext}" "cos://willow/test/HarborOS-${TRUENAS_VERSION}.${ext}"; done
+        run: bash updateserver/publish.sh upload --scope test
       - name: Update test OTA index
-          R2_ENDPOINT="https://b001991453068c59d8f4aa512bc0b16a.r2.cloudflarestorage.com"
-          R2_BUCKET="harboros-update"
-          for ext in iso iso.sha256 update update.sha256; do
-            /usr/local/bin/aws s3api put-object --endpoint-url "$R2_ENDPOINT" --bucket "$R2_BUCKET" \
-              --key "scale/${TRUENAS_TRAIN}/HarborOS-${TRUENAS_VERSION}.${ext}" \
-              --body "./tmp/release/$(if [[ "$ext" == iso* ]]; then echo "TrueNAS-SCALE-${TRUENAS_VERSION}-HarborOS"; else echo "TrueNAS-SCALE-${TRUENAS_VERSION}"; fi).${ext}"
-          done
         if: ${{ inputs.releaseUpdate }}
         env:
+          R2_ENDPOINT: ${{ vars.HARBOROS_TEST_R2_ENDPOINT }}
+          R2_BUCKET: ${{ vars.HARBOROS_TEST_R2_BUCKET }}
+          R2_PUBLIC_URL: ${{ vars.HARBOROS_TEST_R2_PUBLIC_URL }}
+          R2_ACCESS_KEY_ID: ${{ secrets.HARBOROS_TEST_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.HARBOROS_TEST_R2_SECRET_ACCESS_KEY }}
+          R2_PREFIX: ${{ vars.HARBOROS_TEST_R2_PREFIX }}
           TRUENAS_VERSION: ${{ steps.set-version.outputs.HarborNAS_VERSION }}
           TRUENAS_TRAIN: ${{ steps.set-version.outputs.TRUENAS_TRAIN }}
-        run: TRUENAS_VERSION="$TRUENAS_VERSION" TRUENAS_TRAIN="$TRUENAS_TRAIN" ./updateserver/test-release.sh
+        run: bash updateserver/test-release.sh --scope test
