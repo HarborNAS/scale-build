@@ -65,7 +65,7 @@ jobs:
             EPOCH="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["source_date_epoch"])' "$GITHUB_WORKSPACE/$RELEASE_MANIFEST")"
           else
             VERSION="26.04.0-MASTER-$(date -u +%Y%m%d-%H%M%S)"
-            EPOCH=""
+            EPOCH="$(git log -1 --format=%ct)"
           fi
           CODE_NAME="$(python3 -c 'import yaml; print(yaml.safe_load(open("conf/build.manifest", encoding="utf-8"))["code_name"])')"
           {

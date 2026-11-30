@@ -61,7 +61,7 @@ jobs:
             git ls-remote --exit-code https://github.com/HarborNAS/webui.git "refs/heads/$BASE_VERSION"
             git ls-remote --exit-code https://github.com/HarborNAS/middleware.git "refs/heads/$BASE_VERSION"
             VERSION="${BASE_VERSION}-$(date -u +%Y%m%d-%H%M%S)"
-            EPOCH=""
+            EPOCH="$(git log -1 --format=%ct)"
           fi
           CODE_NAME="$(python3 -c 'import yaml; print(yaml.safe_load(open("conf/build.manifest", encoding="utf-8"))["code_name"])')"
           echo "HarborNAS_VERSION=$VERSION" >> "$GITHUB_OUTPUT"
