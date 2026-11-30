@@ -34,6 +34,11 @@ name: build test iso
         required: false
         default: ''
         type: string
+      componentPackagesOnly:
+        description: build and retain middleware/WebUI packages without assembling images
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 env:
@@ -88,7 +93,18 @@ jobs:
           TRUENAS_TRAIN: ${{ steps.set-version.outputs.TRUENAS_TRAIN }}
           TRUENAS_VENDOR: HarborOS
         run: sudo --preserve-env=HARBOROS_PRODUCT,HARBOROS_ARCHITECTURE,HARBOROS_STRICT_RELEASE,HARBOROS_RELEASE_MANIFEST,SOURCE_DATE_EPOCH,TRUENAS_VERSION,TRUENAS_TRAIN,TRUENAS_VENDOR make packages
+      - name: Save middleware and WebUI packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: harboros-components-${{ steps.set-version.outputs.HarborNAS_VERSION }}
+          path: |
+            tmp/pkgdir/middlewared_*.deb
+            tmp/pkgdir/truenas-webui_*.deb
+            tmp/pkgdir/*.build-receipt.json
+            logs/GITMANIFEST
+          if-no-files-found: error
       - name: Build update
+        if: ${{ !inputs.componentPackagesOnly }}
         env:
           SOURCE_DATE_EPOCH: ${{ steps.set-version.outputs.SOURCE_DATE_EPOCH }}
           TRUENAS_VERSION: ${{ steps.set-version.outputs.HarborNAS_VERSION }}
@@ -97,6 +113,7 @@ jobs:
           HARBOROS_COMPONENT_READ_TOKEN: ${{ secrets.COMPONENT_RELEASE_READ_TOKEN }}
         run: sudo --preserve-env=HARBOROS_PRODUCT,HARBOROS_ARCHITECTURE,HARBOROS_STRICT_RELEASE,HARBOROS_RELEASE_MANIFEST,HARBOROS_COMPONENT_READ_TOKEN,SOURCE_DATE_EPOCH,TRUENAS_VERSION,TRUENAS_TRAIN,TRUENAS_VENDOR make update
       - name: Build ISO
+        if: ${{ !inputs.componentPackagesOnly }}
         env:
           SOURCE_DATE_EPOCH: ${{ steps.set-version.outputs.SOURCE_DATE_EPOCH }}
           TRUENAS_VERSION: ${{ steps.set-version.outputs.HarborNAS_VERSION }}
@@ -104,6 +121,7 @@ jobs:
           TRUENAS_VENDOR: HarborOS
         run: sudo --preserve-env=HARBOROS_PRODUCT,HARBOROS_ARCHITECTURE,HARBOROS_STRICT_RELEASE,HARBOROS_RELEASE_MANIFEST,SOURCE_DATE_EPOCH,TRUENAS_VERSION,TRUENAS_TRAIN,TRUENAS_VENDOR make iso
       - name: Save test artifacts
+        if: ${{ !inputs.componentPackagesOnly }}
         uses: actions/upload-artifact@v4
         with:
           name: harboros-test-${{ steps.set-version.outputs.HarborNAS_VERSION }}
@@ -113,6 +131,7 @@ jobs:
             ${{ inputs.releaseManifest }}
           if-no-files-found: error
       - name: Upload test ISO and update
+        if: ${{ !inputs.componentPackagesOnly }}
         env:
           QCLOUD_ACCESS_KEY_ID: ${{ secrets.QCLOUD_SECRETID }}
           QCLOUD_SECRET_ACCESS_KEY: ${{ secrets.QCLOUD_SECRETKEY }}
@@ -126,7 +145,7 @@ jobs:
           TRUENAS_TRAIN: ${{ steps.set-version.outputs.TRUENAS_TRAIN }}
         run: bash updateserver/publish.sh upload --scope test
       - name: Update test OTA index
-        if: ${{ inputs.releaseUpdate }}
+        if: ${{ inputs.releaseUpdate && !inputs.componentPackagesOnly }}
         env:
           R2_ENDPOINT: ${{ vars.HARBOROS_TEST_R2_ENDPOINT }}
           R2_BUCKET: ${{ vars.HARBOROS_TEST_R2_BUCKET }}
