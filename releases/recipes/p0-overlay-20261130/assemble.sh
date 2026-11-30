@@ -22,4 +22,3 @@ docker run --rm --network none \
   -w /src \
   "$image" \
   python3 /src/releases/recipes/p0-overlay-20261130/build.py
-
