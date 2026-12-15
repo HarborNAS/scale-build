@@ -43,12 +43,14 @@ def fixture():
 
 class ProductProfileTests(unittest.TestCase):
     def test_standard_halfmoon_version_is_bound_to_the_locked_utc_epoch(self):
-        lock = fixture()
-        lock['system_version'] = '26.04.0-20261105-000000'
-        self.assertIs(validate_release_lock(lock), lock)
+        for version in ('26.04.0-20261105-000000', '27.0.0-20261105-000000'):
+            with self.subTest(version=version):
+                lock = fixture()
+                lock['system_version'] = version
+                self.assertIs(validate_release_lock(lock), lock)
 
     def test_legacy_nexus_candidates_remain_valid(self):
-        for version in ('26.04.0-NEXUS-RC1', '26.04.0-NEXUS-20261105.2'):
+        for version in ('26.04.0-NEXUS-RC1', '26.04.0-NEXUS-20261105.2', '27.0.0-NEXUS-RC1'):
             with self.subTest(version=version):
                 lock = fixture()
                 lock['system_version'] = version
@@ -61,6 +63,8 @@ class ProductProfileTests(unittest.TestCase):
             '26.04.0-20261305-000000', '26.04.0-20260230-000000', '26.04.0-20261105-240000',
             '26.04.0-20261105-000000-extra', '26.04.0-20261105-000001', '26.04.0-20261104-000000',
             '26.04.1-20261105-000000', '26.04.0-20261105-000000\n',
+            '27.0.0', '27.0.0-MASTER', '27.0.0-MASTER-20261105-000000',
+            '27.0.0-20261105-000001', '27.0.1-20261105-000000',
         ):
             with self.subTest(version=version):
                 lock = fixture()
@@ -169,7 +173,7 @@ class ProductProfileTests(unittest.TestCase):
                     apply_release_lock({'sources': []})
 
     def test_pinned_checkout_reproduces_commit_after_branch_moves(self):
-        from scale_build.product_profiles import checkout_pinned_source
+        from scale_build.product_profiles import checkout_pinned_source, source_tree_sha256
         import subprocess
         with tempfile.TemporaryDirectory() as folder:
             repository = Path(folder) / 'origin'
@@ -194,6 +198,10 @@ class ProductProfileTests(unittest.TestCase):
             checkout = Path(folder) / 'build'
             checkout_pinned_source(str(checkout), str(repository), first, ['git'])
             self.assertEqual((checkout / 'source.txt').read_text(), 'old')
+            tree_digest = source_tree_sha256(checkout, ['git'])
+            checkout_pinned_source(str(checkout), str(repository), first, ['git'], tree_digest)
+            with self.assertRaisesRegex(CallError, 'tree digest'):
+                checkout_pinned_source(str(checkout), str(repository), first, ['git'], '0' * 64)
             (checkout / 'source.txt').write_text('local changes')
             with self.assertRaises(CallError):
                 checkout_pinned_source(str(checkout), str(repository), first, ['git'])

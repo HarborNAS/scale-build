@@ -1,5 +1,5 @@
 ---
-code_name: "Halfmoon"
+code_name: "27"
 debian_release: "trixie"
 identity_file_path_default: "~/.ssh/id_rsa"
 #
@@ -10,26 +10,26 @@ identity_file_path_default: "~/.ssh/id_rsa"
 apt-repos:
   base-url: https://apt.sys.truenas.net/
   base-url-internal: http://apt-mirror.tn.ixsystems.net/
-  url: halfmoon/nightlies/debian/
+  url: 27/27.0.0/debian/
   distribution: trixie
   components: main
   additional:
-  - url: halfmoon/nightlies/debian-security/
+  - url: 27/27.0.0/debian-security/
     distribution: trixie-security
     component: main
-  - url: halfmoon/nightlies/debian-backports/
+  - url: 27/27.0.0/debian-backports/
     distribution: trixie-backports
-    component: "main contrib non-free non-free-firmware"
-  - url: halfmoon/nightlies/debian-debug/
+    component: main
+  - url: 27/27.0.0/debian-debug/
     distribution: trixie-debug
     component: main
-  - url: halfmoon/nightlies/yarn/
+  - url: 27/27.0.0/yarn/
     distribution: stable
     component: main
-  - url: halfmoon/nightlies/netdata/
+  - url: 27/27.0.0/netdata/
     distribution: trixie
     component: main
-  - url: halfmoon/nightlies/docker/
+  - url: 27/27.0.0/docker/
     distribution: trixie
     component: stable
     key: keys/docker.gpg
@@ -57,9 +57,7 @@ base-packages:
   install_recommends: true
 - name: linux-perf-truenas
   install_recommends: true
-- name: avahi-daemon
-  install_recommends: true
-- name: avahi-utils
+- name: harboros-truenas27-shims
   install_recommends: true
 - name: nfs-kernel-server
   install_recommends: true
@@ -119,6 +117,16 @@ base-packages:
   install_recommends: true
 - name: python3-truenas-pyscstadmin
   install_recommends: true
+- name: python3-truenas-pysnmp
+  install_recommends: true
+- name: python3-truenas-pydiscovery
+  install_recommends: true
+- name: truenas-initrd
+  install_recommends: true
+- name: openipmi
+  install_recommends: true
+- name: websockify
+  install_recommends: true
 - name: libtruenas-pwenc1
   install_recommends: true
 - name: python3-truenas-scram
@@ -139,8 +147,6 @@ base-packages:
   install_recommends: true
 - name: cifs-utils
   install_recommends: true
-#- name: nfs4xdr-acl-tools
-#  install_recommends: true
 - name: nfs4-acl-tools
   install_recommends: true
 - name: qemu-guest-agent
@@ -223,7 +229,7 @@ base-prune:
 # Update build-epoch when you want to force the next build to be
 # non-incremental
 ############################################################################
-build-epoch: 13
+build-epoch: 14
 
 # Apt Preferences
 ############################################################################
@@ -234,11 +240,17 @@ apt_preferences:
 - Package: "*"
   Pin: "origin \"\""
   Pin-Priority: 950
+- Package: "ca-certificates"
+  Pin: "release n=trixie-security"
+  Pin-Priority: 1000
 - Package: "*cuda*"
   Pin: "version 525.89*"
   Pin-Priority: 1000
 - Package: "*curl*"
   Pin: "release n=trixie-security"
+  Pin-Priority: 1000
+- Package: "firmware-*"
+  Pin: "release n=trixie-backports"
   Pin-Priority: 1000
 - Package: "*libcrypto*"
   Pin: "origin \"\""
@@ -249,6 +261,9 @@ apt_preferences:
 - Package: "*libssl*"
   Pin: "origin \"\""
   Pin-Priority: 1050
+- Package: "*nginx*"
+  Pin: "release n=trixie-security"
+  Pin-Priority: 1000
 - Package: "*node*"
   Pin: "release n=trixie-security"
   Pin-Priority: 1000
@@ -387,14 +402,18 @@ iso-packages:
 # to be built
 ############################################################################
 sources:
+- name: harboros_truenas27_shims
+  repo: https://github.com/HarborNAS/harboros-truenas27-shims
+  branch: harbor/27.0
+  batch_priority: 0
 - name: truenas-openssl-provider-fips
   repo: https://github.com/HarborNAS/openssl-fips
-  branch: master
+  branch: harbor/27.0
   predepscmd:
     - "apt install -y wget xz-utils"
 - name: kernel
   repo: https://github.com/HarborNAS/linux
-  branch: truenas/linux-6.18
+  branch: harbor/27.0
   batch_priority: 0
   supports_ccache: true
   env:
@@ -438,13 +457,10 @@ sources:
       buildcmd:
         - "rm -rf .config.old"
         - "make -j$(nproc) bindeb-pkg"
-- name: nfs4xdr_acl_tools
-  repo: https://github.com/HarborNAS/nfs4xdr-acl-tools
-  branch: master
 - name: openzfs
   repo: https://github.com/HarborNAS/zfs
   batch_priority: 0
-  branch: truenas/zfs-2.4-release
+  branch: harbor/27.0
   env:
     KVERS: "$(shell apt info linux-headers-truenas-production-amd64 | awk '/Source:/ { print $$2}' | sed 's/linux-//')"
     KSRC: "/usr/src/linux-headers-truenas-production-amd64"
@@ -495,55 +511,64 @@ sources:
       generate_version: false
 - name: truenas_pylibvirt
   repo: https://github.com/HarborNAS/truenas_pylibvirt
-  branch: master
+  branch: harbor/27.0
 - name: truenas_pynetif
   repo: https://github.com/HarborNAS/truenas_pynetif
-  branch: master
+  branch: harbor/27.0
 - name: truenas_pylibzfs
   repo: https://github.com/HarborNAS/truenas_pylibzfs
-  branch: master
+  branch: harbor/27.0
   explicit_deps:
     - openzfs
 - name: truenas_pykeyring
   repo: https://github.com/HarborNAS/truenas_pykeyring
-  branch: master
+  branch: harbor/27.0
 - name: truenas_pyos
   repo: https://github.com/HarborNAS/truenas_pyos
-  branch: master
+  branch: harbor/27.0
   predepscmd:
     - "apt install -y linux-truenas-production-libc-dev"
   explicit_deps:
     - kernel
 - name: truenas_pwenc
   repo: https://github.com/HarborNAS/truenas_pwenc
-  branch: master
+  branch: harbor/27.0
 - name: truenas_scram
   repo: https://github.com/HarborNAS/truenas_scram
-  branch: master
+  branch: harbor/27.0
 - name: truenas_pypam
   repo: https://github.com/HarborNAS/truenas_pypam
-  branch: master
+  branch: harbor/27.0
 - name: pam_truenas
   repo: https://github.com/HarborNAS/pam_truenas
   explicit_deps:
     - truenas_pwenc
     - truenas_scram
-  branch: master
+  branch: harbor/27.0
+- name: truenas_pysnmp
+  repo: https://github.com/HarborNAS/truenas_pysnmp
+  branch: harbor/27.0
+- name: truenas_pydiscovery
+  repo: https://github.com/HarborNAS/truenas_pydiscovery
+  branch: harbor/27.0
+- name: upgrade_pyutils
+  repo: https://github.com/HarborNAS/upgrade_pyutils
+  branch: harbor/27.0
 - name: truenas_samba
   repo: https://github.com/HarborNAS/samba
-  branch: SCALE-v4-23-stable
+  branch: harbor/27.0
   generate_version: false
   batch_priority: 0
   explicit_deps:
     - openzfs
 - name: truenas_pyscstadmin
   repo: https://github.com/HarborNAS/truenas_pyscstadmin
-  branch: master
+  branch: harbor/27.0
   buildcmd:
     - "dpkg-buildpackage -us -uc -b"
 - name: truenas_sssd
   repo: https://github.com/HarborNAS/sssd
-  branch: truenas/2.9
+  branch: harbor/27.0
   generate_version: false
   predepscmd:
     - "apt install -y wget xz-utils systemd-dev truenas-samba"
@@ -552,7 +577,7 @@ sources:
     - truenas_samba
 - name: truenas_ipaclient
   repo: https://github.com/HarborNAS/freeipa
-  branch: main
+  branch: harbor/27.0
   generate_version: false
   predepscmd:
     - "apt install -y pkg-config truenas-samba truenas-sssd"
@@ -563,7 +588,7 @@ sources:
     - truenas_sssd
 - name: truenas_spdk
   repo: https://github.com/HarborNAS/truenas_spdk
-  branch: master
+  branch: harbor/27.0
   generate_version: false
   env:
     PIP_BREAK_SYSTEM_PACKAGES: "1"
@@ -575,27 +600,23 @@ sources:
   explicit_deps:
     - kernel
     - kernel-dbg
-- name: avahi
-  repo: https://github.com/HarborNAS/avahi
-  branch: SCALE-v0.8
-  generate_version: false
 - name: py_libzfs
   repo: https://github.com/HarborNAS/py-libzfs
-  branch: master
+  branch: harbor/27.0
   explicit_deps:
     - openzfs
 - name: zettarepl
   repo: https://github.com/HarborNAS/zettarepl
-  branch: master
+  branch: harbor/27.0
 - name: truenas_crypto_utils
   repo: https://github.com/HarborNAS/truenas_crypto_utils
-  branch: master
+  branch: harbor/27.0
 - name: truenas_connect_utils
   repo: https://github.com/HarborNAS/truenas_connect_utils
-  branch: master
+  branch: harbor/27.0
 - name: truenas_installer
   repo: https://github.com/HarborNAS/truenas-installer
-  branch: master
+  branch: harbor/27.0
 - name: scst
   repo: https://github.com/HarborNAS/scst
   generate_version: false
@@ -612,7 +633,7 @@ sources:
   explicit_deps:
     - kernel
     - kernel-dbg
-  branch: truenas-3.11.0-pre
+  branch: harbor/27.0
   subpackages:
     - name: scst-dbg
       generate_version: false
@@ -635,7 +656,7 @@ sources:
         - kernel-dbg
 - name: truenas_binaries
   repo: https://github.com/HarborNAS/binaries
-  branch: master
+  branch: harbor/27.0
 - name: truenas_webui
   repo: https://github.com/HarborNAS/webui
   env:
@@ -648,23 +669,23 @@ sources:
     - "yarn install --immutable --network-timeout 100000"
     - "tar cvzf node_files.tgz node_modules/"
     - "rm -rf node_modules"
-  branch: master
+  branch: harbor/27.0
   secret_env: ["SENTRY_AUTH_TOKEN"]
 - name: sedutil
   repo: https://github.com/HarborNAS/sedutil
-  branch: master
+  branch: harbor/27.0
 - name: python_netsnmpagent
   repo: https://github.com/HarborNAS/python-netsnmpagent
-  branch: truenas/0.6.1
+  branch: harbor/27.0
 - name: python_truenas_requirements
   repo: https://github.com/HarborNAS/python-truenas-requirements
-  branch: master
+  branch: harbor/27.0
 - name: licenselib
   repo: https://github.com/HarborNAS/licenselib
-  branch: master
+  branch: harbor/27.0
 - name: zectl
   repo: https://github.com/HarborNAS/zectl
-  branch: master
+  branch: harbor/27.0
   predepscmd:
     - "cp -a packaging/debian ."
   deps_path: packaging/debian
@@ -672,32 +693,41 @@ sources:
     - openzfs
 - name: ixdiagnose
   repo: https://github.com/HarborNAS/ixdiagnose
-  branch: master
+  branch: harbor/27.0
 - name: ixhardware
   repo: https://github.com/HarborNAS/ixhardware
-  branch: master
+  branch: harbor/27.0
 - name: apps_validation
   repo: https://github.com/HarborNAS/apps_validation
-  branch: master
+  branch: harbor/27.0
 - name: py_cryptit
   repo: https://github.com/HarborNAS/py-cryptit
-  branch: master
+  branch: harbor/27.0
 - name: py_sgio
   repo: https://github.com/HarborNAS/py-sgio
-  branch: master
+  branch: harbor/27.0
 - name: py_fenced
   repo: https://github.com/HarborNAS/py-fenced
-  branch: master
+  branch: harbor/27.0
 - name: py_nvme
   repo: https://github.com/HarborNAS/py-nvme
-  branch: master
+  branch: harbor/27.0
 - name: truenas
   repo: https://github.com/HarborNAS/middleware
-  branch: master
+  branch: harbor/27.0
+  explicit_deps:
+    - harboros_truenas27_shims
+    - truenas_pysnmp
+    - truenas_pydiscovery
+    - upgrade_pyutils
   subdir: debian
   subpackages:
     - name: middlewared
       explicit_deps:
+        - harboros_truenas27_shims
+        - truenas_pysnmp
+        - truenas_pydiscovery
+        - upgrade_pyutils
         - truenas_samba
         - truenas_scram
         - truenas_sssd
@@ -711,16 +741,16 @@ sources:
       subdir: src/freenas
 - name: truenas_api_client
   repo: https://github.com/HarborNAS/api_client
-  branch: master
+  branch: harbor/27.0
 - name: truenas_verify
   repo: https://github.com/HarborNAS/truenas_verify
-  branch: master
+  branch: harbor/27.0
 - name: midcli
   repo: https://github.com/HarborNAS/midcli
-  branch: master
+  branch: harbor/27.0
 - name: grub2
   repo: https://github.com/HarborNAS/grub2
-  branch: master
+  branch: harbor/27.0
   debian_fork: true
   predepscmd:
     - "apt install -y wget xz-utils"
@@ -729,26 +759,17 @@ sources:
   generate_version: false
   jobs: 1
   batch_priority: 150
-- name: parted
-  repo: https://github.com/HarborNAS/parted
-  branch: master
-  debian_fork: true
-  predepscmd:
-    - "apt install -y wget xz-utils"
-    - "./pull.sh"
-  deoptions: nocheck
-  generate_version: false
 - name: rclone
   repo: https://github.com/HarborNAS/rclone
-  branch: master
+  branch: harbor/27.0
   deoptions: nocheck
   generate_version: false
 - name: py_sg3
   repo: https://github.com/HarborNAS/py-sg3
-  branch: master
+  branch: harbor/27.0
 - name: smartmontools
   repo: https://github.com/HarborNAS/smartmontools
-  branch: master
+  branch: harbor/27.0
   debian_fork: true
   predepscmd:
     - "apt install -y wget xz-utils"
@@ -757,41 +778,30 @@ sources:
   generate_version: false
 - name: truenas_audit_rules
   repo: https://github.com/HarborNAS/audit_rules.git
-  branch: master
+  branch: harbor/27.0
   generate_version: false
 - name: nfs_utils
   repo: https://github.com/HarborNAS/nfs-utils.git
-  branch: trixie
+  branch: harbor/27.0
   generate_version: false
 
 # Nvidia extensions versions
 ############################################################################
 extensions:
   nvidia:
-    current: "595.104.02"
-    source_url: "https://us.download.nvidia.com/XFree86/Linux-x86_64/595.104.02/NVIDIA-Linux-x86_64-595.104.02-no-compat32.run"
-    sha256: "2300803474f9f9c210cbf26b151bf5b671243733dc451ddfb4430290c4ffca64"
+    current: "580.173.02"
+    source_url: "https://us.download.nvidia.com/XFree86/Linux-x86_64/580.173.02/NVIDIA-Linux-x86_64-580.173.02-no-compat32.run"
+    sha256: "e90b79270cfc12fc9374721df4831c6cf0ec332f8ce993c40bb018b0e28bf238"
 
 # External packages from various sources (GitHub releases, assets.sys.truenas.net)
 ############################################################################
 external-packages:
-  truenas-file-manager:
-    deb_version: "0.3.5"
-    url_template: "https://assets.sys.truenas.net/debian-packages/{package}_{version}_{arch}.deb"
-  truesearch:
-    deb_version: "0.0.8"
-    url_template: "https://assets.sys.truenas.net/debian-packages/{package}_{version}_{arch}.deb"
   caddy:
     deb_version: "2.10.0"
     sha256: "03058143ee9b00998676a77c38da3f7d18a7efadb2673024bd48c674cb782bae"
     url_template: "https://github.com/caddyserver/caddy/releases/download/v{version}/caddy_{version}_linux_{arch}.deb"
     post_install_commands:
       - ["systemctl", "disable", "caddy"]
-  rwd:
-    deb_version: "0.0.1"
-    url_template: "https://assets.sys.truenas.net/debian-packages/{package}_{version}_{arch}.deb"
-    post_install_commands:
-      - ["systemctl", "disable", "rwd"]
   harboros-subscreen:
     deb_version: "1.0.0"
     sha256: "d8669b706ba841d7078280425f81250982a7a8c248adfcca560506955c2619f3"

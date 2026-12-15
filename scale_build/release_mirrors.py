@@ -294,7 +294,10 @@ class R2:
         for record in records:
             version = record['version']
             if baseline:
-                build_time = datetime.strptime(version, '26.04.0-%Y%m%d-%H%M%S').replace(tzinfo=timezone.utc)
+                match = re.fullmatch(r'(?:26\.04\.0|27\.0\.0)-(\d{8}-\d{6})', version)
+                if not match:
+                    raise ValueError(f'Unsupported baseline release version timestamp: {version}')
+                build_time = datetime.strptime(match.group(1), '%Y%m%d-%H%M%S').replace(tzinfo=timezone.utc)
                 record = dict(record, date=build_time.isoformat())
             if version in entries:
                 if not all(entries[version].get(k) == v for k, v in record.items()):

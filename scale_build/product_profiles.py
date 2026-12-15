@@ -15,7 +15,9 @@ from .driver_materials import validate_nvidia_material
 PROFILE_FILE = Path(os.environ.get("BUILDER_DIR", ".")) / "conf" / "harboros-products.yaml"
 SHA = re.compile(r"[0-9a-f]{40}")
 DIGEST = re.compile(r"[0-9a-f]{64}")
+FINGERPRINT = re.compile(r"[0-9A-Fa-f]{40,64}")
 NEXUS_VERSION = re.compile(r"1\.1\.0\+nexus\.amd64\.[0-9A-Za-z][0-9A-Za-z.-]*")
+SUPPORTED_SYSTEM_LINES = ("26.04.0", "27.0.0")
 SOURCE_NAMES = {"truenas_webui": "webui", "truenas": "middleware"}
 PACKAGES = {"harboros-beacon": "HarborBeacon", "harboros-im-gate": "HarborGate", "harborlink": "HarborLink"}
 
@@ -56,21 +58,64 @@ def release_build_epoch() -> int | None:
     return source_date_epoch(lock)
 
 
+def _credential_free_https(value: object, field: str) -> str:
+    parsed = urlparse(str(value or ""))
+    if (parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password
+            or parsed.query or parsed.fragment):
+        raise CallError(f"{field} requires a credential-free HTTPS URL")
+    return str(value)
+
+
+def validate_apt_snapshot(apt: object) -> None:
+    if not isinstance(apt, dict):
+        raise CallError("APT snapshot must be an object")
+    repositories = apt.get("repositories")
+    if not isinstance(repositories, list) or not repositories:
+        raise CallError("APT snapshot requires at least one repository")
+    for repository in repositories:
+        if not isinstance(repository, dict) or not str(repository.get("snapshot_id", "")).strip():
+            raise CallError("APT snapshot requires an immutable snapshot_id")
+        _credential_free_https(repository.get("base_url"), "APT snapshot")
+        if not str(repository.get("suite", "")).strip():
+            raise CallError("APT snapshot requires a suite")
+        for field in ("inrelease_sha256", "packages_sha256"):
+            if not DIGEST.fullmatch(str(repository.get(field, ""))):
+                raise CallError(f"APT snapshot requires {field}")
+        if not FINGERPRINT.fullmatch(str(repository.get("signing_fingerprint", ""))):
+            raise CallError("APT snapshot requires the reviewed signing fingerprint")
+        packages_path = str(repository.get("packages_path", "")).strip()
+        if not packages_path or ".." in packages_path.split("/") or packages_path.startswith("/"):
+            raise CallError("APT snapshot requires a safe relative Packages index path")
+    if "manifest" in apt:
+        apt_manifest = apt["manifest"]
+        if not isinstance(apt_manifest, dict):
+            raise CallError("APT snapshot manifest must be an object")
+        base_url = _credential_free_https(apt_manifest.get("base-url"), "APT snapshot manifest")
+        internal_url = _credential_free_https(apt_manifest.get("base-url-internal"), "APT snapshot manifest")
+        if base_url != internal_url or any(term in base_url.lower() for term in ("nightly", "latest")):
+            raise CallError("Formal APT snapshot requires one immutable URL for public and internal lanes")
+        if not str(apt_manifest.get("url", "")).strip() or not str(apt_manifest.get("distribution", "")).strip():
+            raise CallError("APT snapshot manifest requires repository path and distribution")
+        if not str(apt_manifest.get("components", "")).strip() or not isinstance(
+                apt_manifest.get("additional"), list):
+            raise CallError("APT snapshot manifest requires components and additional repository closure")
+
+
 def validate_release_lock(lock: dict) -> dict:
     if not isinstance(lock, dict) or lock.get("schema_version") != 1 or lock.get(
             "product") != "nexus" or lock.get("architecture") != "amd64":
         raise CallError("Expected a Nexus/amd64 release manifest, schema_version 1")
     epoch = source_date_epoch(lock)
     version = str(lock.get("system_version", ""))
-    if not re.fullmatch(r"26\.04\.0-NEXUS-[0-9A-Za-z.-]+", version):
+    if not re.fullmatch(r"(?:26\.04\.0|27\.0\.0)-NEXUS-[0-9A-Za-z.-]+", version):
         # Numeric release versions pass the existing appliance upgrade policy.
         # Bind their timestamp to the reviewed epoch; retain old Nexus locks.
         try:
-            expected = datetime.fromtimestamp(epoch, timezone.utc).strftime('26.04.0-%Y%m%d-%H%M%S')
+            expected_suffix = datetime.fromtimestamp(epoch, timezone.utc).strftime('%Y%m%d-%H%M%S')
         except (OverflowError, OSError, ValueError) as error:
             raise CallError('Nexus lock source_date_epoch is outside the supported timestamp range') from error
-        if version != expected:
-            raise CallError('Nexus lock requires a Halfmoon system version matching its immutable UTC build epoch')
+        if version not in tuple(f'{line}-{expected_suffix}' for line in SUPPORTED_SYSTEM_LINES):
+            raise CallError('Nexus lock requires a supported system version matching its immutable UTC build epoch')
     components = lock.get("components", {})
     for name in ("beacon", "gate", "webui", "middleware", "harborlink", "runtime"):
         item = components.get(name, {})
@@ -103,6 +148,8 @@ def validate_release_lock(lock: dict) -> dict:
         raise CallError("External model runtime requires locked runtime packages")
     if 'drivers' in lock:
         validate_nvidia_material(lock['drivers'].get('nvidia', {}))
+    if 'apt_snapshot' in lock:
+        validate_apt_snapshot(lock['apt_snapshot'])
     return lock
 
 
@@ -126,6 +173,8 @@ def apply_release_lock(manifest: dict) -> dict:
     result = copy.deepcopy(manifest)
     if 'drivers' in lock:
         result.setdefault('extensions', {})['nvidia'] = dict(lock['drivers']['nvidia'])
+    if 'apt_snapshot' in lock and 'manifest' in lock['apt_snapshot']:
+        result['apt-repos'] = copy.deepcopy(lock['apt_snapshot']['manifest'])
     for source in result["sources"]:
         if source["name"] in SOURCE_NAMES:
             pin = lock["components"][SOURCE_NAMES[source["name"]]]
@@ -214,7 +263,17 @@ def source_pin(package: str) -> dict | None:
     return lock['components'][SOURCE_NAMES[package]] if lock and package in SOURCE_NAMES else None
 
 
-def checkout_pinned_source(path: str, repository: str, commit: str, git_args: list[str]) -> None:
+def source_tree_sha256(path: str | Path, git_args: list[str]) -> str:
+    """Hash the complete Git tree listing (modes, paths, and content-bound blob IDs)."""
+    import subprocess
+    listing = subprocess.check_output(
+        [*git_args, '-C', str(path), 'ls-tree', '-r', '-z', '--full-tree', 'HEAD'],
+    )
+    return hashlib.sha256(listing).hexdigest()
+
+
+def checkout_pinned_source(path: str, repository: str, commit: str, git_args: list[str],
+                           expected_tree_sha256: str | None = None) -> None:
     """Reproduce an older lock even after its discovery branch moves."""
     import subprocess
     source = Path(path)
@@ -234,6 +293,8 @@ def checkout_pinned_source(path: str, repository: str, commit: str, git_args: li
     actual = subprocess.check_output([*git_args, '-C', str(source), 'rev-parse', 'HEAD'], text=True).strip()
     if actual != commit:
         raise CallError("Fetched source differs from the immutable release commit")
+    if expected_tree_sha256 and source_tree_sha256(source, git_args) != expected_tree_sha256:
+        raise CallError("Fetched source tree digest differs from the immutable release lock")
 
 
 def assert_publishable(lock: dict) -> None:

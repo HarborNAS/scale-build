@@ -6,7 +6,7 @@ from scale_build.exceptions import CallError
 from scale_build.product_profiles import release_lock, source_date_epoch
 
 IDENTITY_FILE_PATH_OVERRIDE_SUFFIX = '_OVERRIDE_IDENTITY_FILE_PATH'
-_VERS = '26.04.0-MASTER'
+_VERS = '27.0.0-MASTER'
 
 
 def get_env_variable(key, _type, default_value=None):

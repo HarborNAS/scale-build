@@ -17,12 +17,20 @@
     },
     "TrueNAS-SCALE-Halfmoon": {
       "description": "TrueNAS SCALE Halfmoon 26.04"
+    },
+    "TrueNAS-SCALE-27-Nightlies": {
+      "description": "TrueNAS 27 Nightlies [developer only]"
+    },
+    "TrueNAS-SCALE-27": {
+      "description": "TrueNAS 27"
     }
   },
   "trains_redirection": {
     "TrueNAS-SCALE-GoldEye-Nightlies": "TrueNAS-SCALE-GoldEye-Nightlies",
     "TrueNAS-SCALE-Halfmoon-Nightlies": "TrueNAS-SCALE-Halfmoon-Nightlies",
     "TrueNAS-SCALE-Halfmoon": "TrueNAS-SCALE-Halfmoon",
+    "TrueNAS-SCALE-27-Nightlies": "TrueNAS-SCALE-27-Nightlies",
+    "TrueNAS-SCALE-27": "TrueNAS-SCALE-27",
     "TrueNAS-SCALE-Goldeye-BETA": "TrueNAS-SCALE-Goldeye",
     "TrueNAS-SCALE-Goldeye-RC": "TrueNAS-SCALE-Goldeye"
   }

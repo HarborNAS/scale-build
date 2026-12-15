@@ -51,7 +51,6 @@ crontab:x:108:
 netdev:x:109:
 ssh:x:110:
 messagebus:x:111:
-avahi:x:112:
 consul:x:113:
 nvpd:x:114:
 nslcd:x:115:
