@@ -409,6 +409,7 @@ sources:
 - name: truenas-openssl-provider-fips
   repo: https://github.com/HarborNAS/openssl-fips
   branch: harbor/27.0
+  deps_path: debian
   predepscmd:
     - "apt install -y wget xz-utils"
 - name: kernel
@@ -526,6 +527,7 @@ sources:
 - name: truenas_pyos
   repo: https://github.com/HarborNAS/truenas_pyos
   branch: harbor/27.0
+  deps_path: debian
   predepscmd:
     - "apt install -y linux-truenas-production-libc-dev"
   explicit_deps:
@@ -569,6 +571,7 @@ sources:
 - name: truenas_sssd
   repo: https://github.com/HarborNAS/sssd
   branch: harbor/27.0
+  deps_path: debian
   generate_version: false
   predepscmd:
     - "apt install -y wget xz-utils systemd-dev truenas-samba"
@@ -578,6 +581,7 @@ sources:
 - name: truenas_ipaclient
   repo: https://github.com/HarborNAS/freeipa
   branch: harbor/27.0
+  deps_path: debian
   generate_version: false
   predepscmd:
     - "apt install -y pkg-config truenas-samba truenas-sssd"
@@ -659,14 +663,16 @@ sources:
   branch: harbor/27.0
 - name: truenas_webui
   repo: https://github.com/HarborNAS/webui
+  deps_path: debian
   env:
     COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    YARN_HTTP_TIMEOUT: "100000"
   predepscmd:
     - "apt -y install wget"
   prebuildcmd:
     - "sh -ex debian/fetch_node.sh"  # download and install pre-built nodejs
     - "corepack enable"
-    - "yarn install --immutable --network-timeout 100000"
+    - "yarn install --immutable"
     - "tar cvzf node_files.tgz node_modules/"
     - "rm -rf node_modules"
   branch: harbor/27.0
