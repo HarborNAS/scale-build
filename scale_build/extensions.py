@@ -6,6 +6,7 @@ from pathlib import Path
 
 import requests
 
+from .exceptions import CallError
 from .image.utils import run_in_chroot
 from .utils.kernel import get_kernel_version
 from .utils.manifest import get_manifest
@@ -190,7 +191,21 @@ class NvidiaExtension(Extension):
         filename = f"NVIDIA-Linux-x86_64-{version}-no-compat32.run"
         result = f"{self.chroot}/{filename}"
 
-        self.run(["wget", "-c", "-O", f"/{filename}", material['source_url']])
+        source_url = material['source_url']
+        try:
+            self.run(["wget", "-c", "-O", f"/{filename}", source_url])
+        except CallError:
+            if not source_url.startswith("https://us.download.nvidia.com/"):
+                raise
+            if os.path.lexists(result):
+                os.unlink(result)
+            fallback_url = source_url.replace(
+                "https://us.download.nvidia.com/",
+                "https://download.nvidia.com/",
+                1,
+            )
+            logger.warning("Primary NVIDIA download failed for %s; retrying via %s", source_url, fallback_url)
+            self.run(["wget", "-c", "-O", f"/{filename}", fallback_url])
         verify_nvidia_download(result, material)
         self.run(['sh', f'/{filename}', '--check'])
 

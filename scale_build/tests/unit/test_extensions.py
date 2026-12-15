@@ -1,4 +1,5 @@
 from contextlib import chdir
+import hashlib
 from pathlib import Path
 import shutil
 import subprocess
@@ -7,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from scale_build import extensions
+from scale_build.exceptions import CallError
 
 
 class NvidiaInstallerTests(unittest.TestCase):
@@ -92,6 +94,54 @@ class NvidiaInstallerTests(unittest.TestCase):
             ), self.assertRaisesRegex(ValueError, 'destination already exists'):
                 builder.install_nvidia_driver('target-kernel')
             self.assertEqual(destination.read_text(), 'existing')
+
+    def test_download_nvidia_driver_falls_back_to_download_mirror_and_verifies_sha256(self):
+        payload = b'#!/bin/sh\n# verified nvidia installer\n'
+        version = '580.173.02'
+        filename = f'NVIDIA-Linux-x86_64-{version}-no-compat32.run'
+        primary = f'https://us.download.nvidia.com/XFree86/Linux-x86_64/{version}/{filename}'
+        fallback = f'https://download.nvidia.com/XFree86/Linux-x86_64/{version}/{filename}'
+        material = {
+            'current': version,
+            'source_url': primary,
+            'sha256': hashlib.sha256(payload).hexdigest(),
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            driver = root / filename
+            builder = extensions.NvidiaExtension('', '', str(root))
+            commands = []
+
+            def fake_run(cmd):
+                commands.append(cmd)
+                if cmd[0] == 'wget' and cmd[-1] == primary:
+                    driver.write_bytes(b'partial-403-body')
+                    raise CallError('wget failed: HTTP 403')
+                if cmd[0] == 'wget' and cmd[-1] == fallback:
+                    self.assertFalse(driver.exists())
+                    driver.write_bytes(payload)
+                elif cmd[:2] == ['sh', f'/{filename}']:
+                    self.assertEqual(cmd[2], '--check')
+
+            with patch.object(extensions, 'get_manifest', return_value={'extensions': {'nvidia': material}}), \
+                 patch.object(builder, 'run', side_effect=fake_run):
+                result = builder.download_nvidia_driver()
+
+            self.assertEqual(result, str(driver))
+            self.assertEqual(commands, [
+                ['wget', '-c', '-O', f'/{filename}', primary],
+                ['wget', '-c', '-O', f'/{filename}', fallback],
+                ['sh', f'/{filename}', '--check'],
+            ])
+
+            # Fallback bytes that do not match the reviewed SHA256 must fail closed before --check.
+            commands.clear()
+            bad_material = {**material, 'sha256': '0' * 64}
+            with patch.object(extensions, 'get_manifest', return_value={'extensions': {'nvidia': bad_material}}), \
+                 patch.object(builder, 'run', side_effect=fake_run):
+                with self.assertRaisesRegex(CallError, 'SHA256'):
+                    builder.download_nvidia_driver()
+            self.assertEqual(len(commands), 2)
 
 
 @unittest.skipUnless(all(shutil.which(tool) for tool in ('rsync', 'mksquashfs', 'unsquashfs')),

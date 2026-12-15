@@ -151,15 +151,23 @@ def make_iso_file():
         with tempfile.NamedTemporaryFile(dir=RELEASE_DIR) as efi_img:
             with tempfile.NamedTemporaryFile(suffix='.tar.gz') as f:
                 apt_repos = get_apt_repos(check_custom=True)
-                r = requests.get(
+                cd_info_url = (
                     f'{apt_repos["url"]}dists/{apt_repos["distribution"]}/main/installer-amd64/current/images/cdrom/'
-                    'debian-cd_info.tar.gz',
-                    timeout=10,
-                    stream=True,
+                    'debian-cd_info.tar.gz'
                 )
-                r.raise_for_status()
-                shutil.copyfileobj(r.raw, f)
-                f.flush()
+                for attempt in range(3):
+                    try:
+                        with requests.get(cd_info_url, timeout=60, stream=True) as r:
+                            r.raise_for_status()
+                            f.seek(0)
+                            f.truncate()
+                            shutil.copyfileobj(r.raw, f)
+                            f.flush()
+                        break
+                    except requests.RequestException:
+                        if attempt == 2:
+                            raise
+                        time.sleep(5)
 
                 with tarfile.open(f.name) as tf:
                     shutil.copyfileobj(tf.extractfile('./grub/efi.img'), efi_img)
