@@ -813,6 +813,7 @@ external-packages:
     url_template: "https://update.harboros.ai/deb/harboros-ffmpeg_{version}_linux_{arch}.deb"
   harboros-featured-photos:
     deb_version: "0.1.0"
+    sha256: "be59ed29e313e325ba9b1845361b579c7b789593a9d18dbb645433a4c64f248e"
     url_template: "https://update.harboros.ai/deb/harboros-featured-photos_{version}_linux_{arch}.deb"
   # Beacon, Gate and HarborLink are injected from HARBOROS_RELEASE_MANIFEST.
   # Their versions, source commits and package SHA256 must be supplied together.
