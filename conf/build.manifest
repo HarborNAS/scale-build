@@ -321,8 +321,8 @@ additional-packages:
 - name: pv
   comment: requested by community (NAS-115638)
   install_recommends: true
-- name: ndctl
-  comment: requested by community (NAS-108490)
+- name: libndctl6
+  comment: matches official TS-27.0.0 (avoids ndctl-monitor.service failing on systems without NVDIMM)
   install_recommends: true
 # - name: ipmctl
 #  comment: requested by community (NAS-108490)
