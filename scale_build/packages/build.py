@@ -85,6 +85,9 @@ class BuildPackageMixin:
         secrets = get_secret_env()
         for k in filter(lambda k: k in secrets, self.secret_env):
             env[k] = secrets[k]
+        for passthrough in ('GOPROXY', 'GOSUMDB', 'GOTOOLCHAIN'):
+            if passthrough in os.environ:
+                env[passthrough] = os.environ[passthrough]
         env.update(dependency_relay.environment(self.name))
         return env
 
