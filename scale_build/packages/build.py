@@ -85,9 +85,11 @@ class BuildPackageMixin:
         secrets = get_secret_env()
         for k in filter(lambda k: k in secrets, self.secret_env):
             env[k] = secrets[k]
-        for passthrough in ('GOPROXY', 'GOSUMDB', 'GOTOOLCHAIN'):
-            if passthrough in os.environ:
-                env[passthrough] = os.environ[passthrough]
+        for k, v in os.environ.items():
+            if k in ('GOPROXY', 'GOSUMDB', 'GOTOOLCHAIN', 'GIT_CONFIG_COUNT') or k.startswith((
+                'GIT_CONFIG_KEY_', 'GIT_CONFIG_VALUE_'
+            )):
+                env[k] = v
         env.update(dependency_relay.environment(self.name))
         return env
 
